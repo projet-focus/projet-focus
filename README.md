@@ -1,0 +1,105 @@
+# Projet Focus
+
+**Un projet open source pour créer une appli Android qui garde les fonctions utiles du téléphone, sans ce qui distrait.**
+
+> 🚧 Projet en phase de lancement : pas encore de code, on cherche des développeurs pour le construire ensemble.
+
+---
+
+## Le problème
+
+On a tous besoin de notre téléphone pour des choses essentielles : envoyer des messages, appeler, s'orienter.
+Mais les applis sont conçues pour nous garder dessus le plus longtemps possible : fils infinis, statuts, notifications, recommandations.
+
+Les bloqueurs actuels font du tout ou rien : soit l'appli est bloquée, soit elle est utilisable avec toutes ses distractions.
+La volonté seule ne suffit pas, il faut une solution technique.
+
+**Exemple concret :** WhatsApp est indispensable au quotidien pour beaucoup de gens, mais on ne peut pas garder les messages et se débarrasser des statuts, des chaînes et des communautés. Aujourd'hui, aucun outil ne fait ça proprement.
+
+## Comment je fais aujourd'hui
+
+Pour obtenir un téléphone sans distraction, je combine actuellement plusieurs outils. Certains sont open source et permettent d'agir sur ce qui s'affiche à l'écran, d'autres sont des outils de concentration :
+
+| Outil | Ce qu'il fait | Ce que j'en fais |
+|---|---|---|
+| **NextDNS** | Filtre les noms de domaine pour tout le téléphone | Je bloque les sites et services distrayants partout, quelle que soit l'appli |
+| **uBlock Origin** | Bloque des éléments précis sur une page web | Je garde un site utile en retirant ses parties distrayantes (ex. publier sur YouTube sans pouvoir y regarder de vidéos) |
+| **MacroDroid** | Automatise des actions sur Android (détecte un appui sur un bouton et réagit à ta place) | Quand j'appuie sur un onglet piège, je suis renvoyé automatiquement vers la messagerie |
+| **Curbox** | Appli open source qui bloque des applis, les reels et shorts, masque des zones d'écran et exécute des scripts | Je bloque les applis inutiles et mes scripts referment ou masquent les contenus distrayants dans les applis que je garde |
+
+Ça marche, mais c'est fastidieux à mettre en place, et surtout il reste des trous et des failles (WhatsApp, par exemple).
+
+## Avant / après
+
+Ce que ces réglages donnent déjà au quotidien, et que Projet Focus veut rendre accessible à tous :
+
+| Appli | Avant | Après |
+|---|---|---|
+| **Instagram** | Fil d'actu, reels, explorer, stories | Messagerie seule. Un reel envoyé par un ami s'ouvre, mais impossible de passer au suivant |
+| **WhatsApp** | Onglet Actus avec statuts et chaînes | Un appui sur Actus renvoie aussitôt aux Discussions |
+| **YouTube** | Accueil et recommandations à l'infini | Publication de vidéos via YouTube Studio, sans pouvoir en regarder |
+| **Telegram** | Photos, vidéos, GIF, chaînes | Texte seul : les médias sont masqués et se referment s'ils s'ouvrent |
+| **Snapchat** | Spotlight, Stories, Discover | Caméra et messagerie seulement |
+| **LinkedIn** | Fil d'actu et jeux | Messages et notifications pour le travail |
+
+## « Il existe déjà plein d'applis pour ça »
+
+Oui, et c'est justement le problème : malgré toutes ces applis, on est toujours aussi nombreux à scroller. Si elles répondaient vraiment au besoin, ça se verrait.
+
+Les applis existantes ont presque toujours au moins un de ces défauts :
+- **Elles ont une faille** : un bouton pour désactiver, un contournement facile, une appli oubliée
+- **Elles ne traitent qu'un seul aspect** : bloquer des applis, ou filtrer des sites, ou limiter le temps, mais jamais tout à la fois
+- **Elles créent un effet de FOMO** (peur de rater quelque chose) : bloquer brutalement donne envie d'aller voir, ce qui rend le sevrage plus dur et provoque souvent un effet rebond
+
+L'esprit de Projet Focus, c'est de **rassembler les qualités de ces différents outils en un seul**, sans reprendre leurs défauts. Et plutôt que de couper le téléphone, l'appli garde ce qui est utile et retire seulement ce qui distrait, pour limiter la frustration qui mène au rebond.
+
+## L'idée
+
+**Rassembler tous ces outils en une seule appli**, simple à installer et à régler, pour garder **uniquement l'essentiel** de chaque appli plutôt que de la supprimer.
+
+Première version visée (MVP) :
+- [ ] Réunir les fonctions de base de ces outils (blocage d'applis, filtrage de sites, automatisations) dans une seule interface
+- [ ] Combler les manques actuels, à commencer par WhatsApp : masquer les statuts, chaînes et communautés en gardant les discussions et les appels
+- [ ] Fonctionner en local sur le téléphone, sans compte, sans collecte de données
+- [ ] Rester simple à utiliser pour quelqu'un qui n'est pas technique
+
+> Ces choix sont une proposition de départ. Les solutions techniques (réutiliser des briques open source existantes, service d'accessibilité, VPN local, launcher…) sont à décider avec les développeurs qui rejoindront le projet.
+
+## Où on en est
+
+- ✅ Méthode testée au quotidien avec les outils ci-dessus (le porteur du projet est son propre « client zéro »)
+- ✅ Guides des réglages actuels, outil par outil : [lien Notion — À COMPLÉTER]
+- ✅ Serveur Discord de la communauté prêt
+- ⏳ Vidéos de présentation en préparation
+- ⏳ Recherche de développeurs ← **on en est là**
+
+## Qui on cherche
+
+- **Développeurs Android** (Kotlin / Java), surtout si vous connaissez les services d'accessibilité ou les launchers
+- **Designers UX/UI** pour garder l'appli simple
+- **Testeurs** prêts à installer des versions de test
+
+Pas besoin d'être expert. Si vous êtes débutant mais motivé, vous êtes bienvenu aussi, tant qu'au moins une personne expérimentée peut accompagner.
+
+## Ce que le projet apporte
+
+- **Un vrai problème**, vécu au quotidien, avec des utilisateurs qui attendent une solution
+- **Une communauté** en construction (Discord, vidéos sur Instagram et YouTube) pour trouver testeurs et utilisateurs
+- **Une organisation prise en charge** : le porteur du projet s'occupe de la coordination, de la communication et des tests. Les devs peuvent se concentrer sur le code
+- **Un projet à mettre dans votre portfolio**, utilisé par de vraies personnes
+
+## Principes
+
+- **Open source** : code public, licence libre (GPL-3.0 proposée)
+- **Non lucratif** : pas de pub, pas d'abonnement, pas de revente de données. Une association pourra être créée plus tard pour porter le projet
+- **Respect de la vie privée** : tout se passe sur le téléphone
+
+## Nous rejoindre
+
+- 💬 Discord : [lien — À COMPLÉTER]
+- 📩 Contact : [email — À COMPLÉTER]
+- 🐛 Une idée ou une question ? Ouvrez une *issue* sur ce dépôt
+
+---
+
+*Porté par Corentin Graczyk.*
