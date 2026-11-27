@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Projet Focus</string>
-    <string name="welcome">Projet Focus\n\nVersion 0.1.0 : le squelette fonctionne.\nLes premières règles de blocage arrivent bientôt.</string>
+    <string name="picker_title">Choisir une appli</string>
+    <string name="accessibility_description">Projet Focus repère quelle appli est ouverte pour appliquer tes limites de temps. Il ne lit pas le contenu de ton écran et n\'envoie aucune donnée.</string>
 </resources>

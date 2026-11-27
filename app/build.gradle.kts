@@ -11,8 +11,21 @@ android {
         applicationId = "org.projetfocus.app"
         minSdk = 26          // Android 8.0 et plus
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // Clé de signature fixe pour les versions de test.
+    // Sans elle, chaque fabrication sur GitHub aurait une clé différente
+    // et il faudrait désinstaller l'appli avant chaque mise à jour.
+    // Clé publique et sans valeur : elle ne doit JAMAIS servir pour une version officielle.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
