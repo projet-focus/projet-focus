@@ -56,14 +56,23 @@ class FocusAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
 
+        // L'écran des applis récentes est parfois affiché par l'interface système :
+        // on le repère avant d'ignorer le reste de l'interface système.
+        if (event.className?.toString()?.contains("recents", ignoreCase = true) == true) {
+            sessions.clear()
+            return
+        }
+
         // Ce qui s'affiche par-dessus une appli sans la remplacer (volet, clavier) : on ignore.
         if (pkg in ignoredPackages()) return
 
         currentPackage = pkg
         if (pkg == packageName) return   // nos propres écrans
 
-        // Retour à l'écran d'accueil : la prochaine ouverture d'une appli est une vraie ouverture.
-        if (pkg == launcherPackage()) {
+        // Retour à l'écran d'accueil ou passage par les applis récentes (où l'on peut fermer
+        // une appli) : la prochaine ouverture d'une appli sera une vraie ouverture.
+        val className = event.className?.toString().orEmpty()
+        if (pkg in launcherPackages() || className.contains("recents", ignoreCase = true)) {
             sessions.clear()
             return
         }
@@ -109,10 +118,23 @@ class FocusAccessibilityService : AccessibilityService() {
         return now() - lastSeen < SESSION_GAP_MS
     }
 
-    private fun launcherPackage(): String? =
-        packageManager.resolveActivity(
+    /**
+     * Tous les écrans d'accueil installés (celui du fabricant, un éventuel launcher
+     * alternatif…). On ne demande pas « le » launcher par défaut : quand il y en a
+     * plusieurs, Android peut répondre par un écran de choix au lieu du bon.
+     */
+    private fun launcherPackages(): Set<String> {
+        cachedLaunchers?.let { return it }
+        val found = packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
-        )?.activityInfo?.packageName
+        ).map { it.activityInfo.packageName }
+            .filter { it != "com.android.settings" && it != "android" }   // écrans de secours
+            .toSet()
+        cachedLaunchers = found
+        return found
+    }
+
+    private var cachedLaunchers: Set<String>? = null
 
     private fun ignoredPackages(): Set<String> {
         val keyboard = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
