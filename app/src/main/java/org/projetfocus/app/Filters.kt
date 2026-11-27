@@ -20,6 +20,21 @@ object Filters {
     fun setWebFilter(context: Context, on: Boolean) =
         prefs(context).edit().putBoolean(KEY_WEB, on).apply()
 
+    private const val KEY_NEXTDNS = "nextdns_profile"
+
+    /**
+     * Identifiant du profil NextDNS à utiliser comme serveur de filtrage (ex. « abc123 »),
+     * ou null pour utiliser Cloudflare for Families.
+     */
+    fun nextDnsProfile(context: Context): String? =
+        prefs(context).getString(KEY_NEXTDNS, null)?.takeIf { it.isNotBlank() }
+
+    fun setNextDnsProfile(context: Context, id: String?) =
+        prefs(context).edit().putString(KEY_NEXTDNS, id?.trim()?.lowercase()).apply()
+
+    /** Un identifiant NextDNS valide : 6 caractères, lettres minuscules et chiffres. */
+    fun isValidNextDnsId(id: String) = Regex("^[a-z0-9]{6}$").matches(id.trim().lowercase())
+
     /** Secondes d'attente pour désactiver un filtre. */
     const val DISABLE_DELAY_SECONDS = 30
 

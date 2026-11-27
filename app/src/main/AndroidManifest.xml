@@ -3,6 +3,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Accès à Internet : nécessaire pour que le filtre web transmette les demandes DNS. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Lire le temps passé dans chaque appli (l'utilisateur l'active dans les paramètres). -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"

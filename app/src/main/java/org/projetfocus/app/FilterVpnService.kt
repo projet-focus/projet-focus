@@ -8,7 +8,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -17,7 +19,9 @@ import java.util.concurrent.Executors
  * Android croit parler à un « VPN », mais tout reste sur le téléphone :
  * seules les demandes d'adresse (DNS : « où se trouve roblox.com ? ») passent par ici.
  * - Site de jeux de la liste → on répond « ce site n'existe pas ».
- * - Autre site → la demande part vers Cloudflare for Families, qui refuse les sites adultes.
+ * - Autre site → la demande part vers le serveur de filtrage choisi :
+ *   Cloudflare for Families (par défaut, refuse les sites adultes)
+ *   ou le profil NextDNS de l'utilisateur (ses propres listes et catégories).
  * Le reste du trafic (pages, vidéos, messages) ne passe pas par ce service.
  */
 class FilterVpnService : VpnService() {
@@ -48,6 +52,7 @@ class FilterVpnService : VpnService() {
             .addAddress(TUNNEL_ADDRESS, 32)
             .addDnsServer(FAKE_DNS)
             .addRoute(FAKE_DNS, 32)          // seules les demandes DNS entrent dans le tunnel
+            .addDisallowedApplication(packageName)   // nos propres connexions (vers NextDNS) restent hors du tunnel
             .setBlocking(true)
             .establish() ?: return
 
@@ -123,8 +128,14 @@ class FilterVpnService : VpnService() {
         }
     }
 
-    /** Envoie la demande à Cloudflare for Families et renvoie sa réponse. */
+    /** Envoie la demande au serveur de filtrage choisi et renvoie sa réponse. */
     private fun forward(query: ByteArray): ByteArray? {
+        val nextDnsId = Filters.nextDnsProfile(this)
+        return if (nextDnsId != null) forwardNextDns(query, nextDnsId) else forwardCloudflare(query)
+    }
+
+    /** Cloudflare for Families, en DNS classique. */
+    private fun forwardCloudflare(query: ByteArray): ByteArray? {
         DatagramSocket().use { socket ->
             protect(socket)   // ce socket ne doit pas repasser par notre propre tunnel
             socket.soTimeout = 5_000
@@ -133,6 +144,24 @@ class FilterVpnService : VpnService() {
             val reply = DatagramPacket(buffer, buffer.size)
             socket.receive(reply)
             return buffer.copyOf(reply.length)
+        }
+    }
+
+    /** Profil NextDNS de l'utilisateur, en DNS chiffré (DNS-over-HTTPS). */
+    private fun forwardNextDns(query: ByteArray, profileId: String): ByteArray? {
+        val connection = URL("https://dns.nextdns.io/$profileId").openConnection() as HttpURLConnection
+        return try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/dns-message")
+            connection.setRequestProperty("Accept", "application/dns-message")
+            connection.outputStream.use { it.write(query) }
+            if (connection.responseCode != 200) null
+            else connection.inputStream.use { it.readBytes() }
+        } finally {
+            connection.disconnect()
         }
     }
 

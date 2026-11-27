@@ -127,6 +127,22 @@ class MainActivity : Activity() {
             },
         ))
 
+        val nextDns = Filters.nextDnsProfile(this)
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(8))
+            addView(text("Serveur de filtrage", 15f, bold = true))
+            addView(text(
+                if (nextDns == null) "Cloudflare for Families (bloque les sites adultes)"
+                else "Ton profil NextDNS « $nextDns » (tes listes et catégories NextDNS)",
+                14f, alpha = 0.7f,
+            ))
+            addView(Button(this@MainActivity).apply {
+                text = "Changer"
+                setOnClickListener { chooseFilterServer() }
+            })
+        })
+
         if (Filters.webFilter(this)) {
             content.addView(text(
                 "Si un site adulte passe quand même : vérifie que le « DNS privé » d'Android " +
@@ -171,6 +187,65 @@ class MainActivity : Activity() {
                 }
             })
         }
+
+    /** Choix du serveur de filtrage : Cloudflare for Families ou un profil NextDNS. */
+    private fun chooseFilterServer() {
+        val current = Filters.nextDnsProfile(this)
+        val input = android.widget.EditText(this).apply {
+            hint = "ID NextDNS (ex. abc123), vide = Cloudflare"
+            setText(current ?: "")
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(text(
+                "Laisse vide pour utiliser Cloudflare for Families.\n\n" +
+                    "Si tu as un compte NextDNS, entre l'ID de ton profil (6 caractères, " +
+                    "visible dans l'onglet « Configuration » de NextDNS) : tes listes noire et " +
+                    "blanche et tes catégories bloquées s'appliqueront, en plus des sites de " +
+                    "jeux bloqués par Projet Focus.",
+                14f,
+            ))
+            addView(input)
+        }
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Serveur de filtrage")
+            .setView(box)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                val value = input.text.toString().trim().lowercase()
+                if (value.isNotEmpty() && !Filters.isValidNextDnsId(value)) {
+                    android.widget.Toast.makeText(
+                        this, "ID NextDNS invalide : 6 lettres ou chiffres.",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                    return@setPositiveButton
+                }
+                val newValue = value.ifEmpty { null }
+                if (newValue == current) return@setPositiveButton
+
+                val save = {
+                    Filters.setNextDnsProfile(this, newValue)
+                    render()
+                }
+                // Filtre actif : changer de serveur peut l'affaiblir, donc compte à rebours.
+                if (Filters.webFilter(this)) {
+                    Friction.confirm(
+                        activity = this,
+                        title = "Changer de serveur de filtrage ?",
+                        message = "Le nouveau serveur peut bloquer moins de choses que l'actuel.\n\n" +
+                            "Prends quelques secondes pour y réfléchir.",
+                        seconds = Filters.DISABLE_DELAY_SECONDS,
+                        confirmLabel = "Changer",
+                        onConfirm = save,
+                    )
+                } else {
+                    save()
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
 
     private fun enableWebFilter() {
         // Android demande l'accord de l'utilisateur la première fois qu'une appli crée un VPN.
