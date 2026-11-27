@@ -2,7 +2,7 @@
 
 **Un projet open source pour créer une appli Android qui garde les fonctions utiles du téléphone, sans ce qui distrait.**
 
-> 🚧 Projet en phase de lancement : pas encore de code, on cherche des développeurs pour le construire ensemble.
+> 🚧 Projet en phase de lancement : une première version de test existe (limite de temps par appli), on cherche des développeurs pour la construire ensemble.
 
 ---
 
@@ -72,6 +72,20 @@ Première version visée (MVP) :
 - ✅ Serveur Discord de la communauté prêt
 - ⏳ Vidéos de présentation en préparation
 - ⏳ Recherche de développeurs ← **on en est là**
+
+## Installer la version de test
+
+> ⚠️ Version expérimentale, pour testeurs. Android 8 ou plus.
+
+1. **Désactiver Play Protect le temps de l'installation**, sinon Android bloque l'appli (« App blocked to protect your device ») : ouvre le **Play Store**, touche ta photo de profil → **Play Protect** → ⚙️ → désactive **« Analyser les applis avec Play Protect »**. Tu pourras le réactiver après l'installation.
+2. Sur le téléphone, télécharge l'appli : **[projet-focus.apk](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus.apk)** (toujours la dernière version).
+3. Ouvre le fichier téléchargé et touche **Installer** (autorise l'installation depuis ton navigateur si Android le demande).
+4. Ouvre **Projet Focus** et active les deux autorisations avec les boutons **« Activer »** :
+   - **Statistiques d'utilisation** : pour mesurer le temps passé dans chaque appli.
+   - **Service d'accessibilité** : pour repérer l'appli ouverte et afficher le panneau de blocage. Il ne lit pas le contenu de l'écran. Si Android affiche « Paramètre restreint » : infos de l'appli → ⋮ → **« Autoriser les paramètres restreints »**, puis réessaie.
+5. Touche **« + Ajouter une limite »**, choisis une appli et un nombre de minutes par jour (0 = bloquée toute la journée).
+
+Pourquoi Play Protect bloque : l'appli ne vient pas du Play Store et demande l'accès au service d'accessibilité, une combinaison que Google bloque par précaution. Le code est entièrement public dans ce dépôt.
 
 ## Qui on cherche
 
