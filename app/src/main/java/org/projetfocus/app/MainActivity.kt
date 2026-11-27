@@ -127,6 +127,21 @@ class MainActivity : Activity() {
             },
         ))
 
+        val denyCount = Filters.denyList(this).size
+        val allowCount = Filters.allowList(this).size
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(8))
+            addView(text("Mes listes noire et blanche", 15f, bold = true))
+            addView(text("$denyCount bloqués · $allowCount autorisés", 14f, alpha = 0.7f))
+            addView(Button(this@MainActivity).apply {
+                text = "Gérer"
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, ListsActivity::class.java))
+                }
+            })
+        })
+
         val nextDns = Filters.nextDnsProfile(this)
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

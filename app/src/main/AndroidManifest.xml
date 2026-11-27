@@ -46,6 +46,12 @@
             android:exported="false"
             android:label="@string/picker_title" />
 
+        <!-- Listes noire et blanche personnelles. -->
+        <activity
+            android:name=".ListsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Panneau de blocage affiché quand le temps est écoulé. -->
         <activity
             android:name=".BlockActivity"

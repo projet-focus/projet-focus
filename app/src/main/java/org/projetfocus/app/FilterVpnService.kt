@@ -109,10 +109,12 @@ class FilterVpnService : VpnService() {
             if (query.size < 12) return
 
             val domain = Dns.questionName(query) ?: return
-            val answer = if (BlockedSites.isBlocked(domain)) {
-                Dns.blockedResponse(query)
-            } else {
-                forward(query) ?: return
+            // Priorité, comme sur NextDNS : liste blanche > liste noire > sites de jeux > serveur.
+            val answer = when {
+                Filters.matches(domain, Filters.allowList(this)) -> forwardAllowed(query) ?: return
+                Filters.matches(domain, Filters.denyList(this)) -> Dns.blockedResponse(query)
+                BlockedSites.isBlocked(domain) -> Dns.blockedResponse(query)
+                else -> forward(query) ?: return
             }
 
             val response = Ip.udpResponse(
@@ -134,12 +136,25 @@ class FilterVpnService : VpnService() {
         return if (nextDnsId != null) forwardNextDns(query, nextDnsId) else forwardCloudflare(query)
     }
 
+    /**
+     * Domaine de la liste blanche : avec NextDNS, on passe par le profil (sa propre liste
+     * blanche s'applique) ; avec Cloudflare, on passe par un serveur sans filtre adulte,
+     * pour que la liste blanche l'emporte vraiment.
+     */
+    private fun forwardAllowed(query: ByteArray): ByteArray? {
+        val nextDnsId = Filters.nextDnsProfile(this)
+        return if (nextDnsId != null) forwardNextDns(query, nextDnsId)
+        else forwardUdp(query, UNFILTERED_DNS)
+    }
+
     /** Cloudflare for Families, en DNS classique. */
-    private fun forwardCloudflare(query: ByteArray): ByteArray? {
+    private fun forwardCloudflare(query: ByteArray): ByteArray? = forwardUdp(query, UPSTREAM_DNS)
+
+    private fun forwardUdp(query: ByteArray, server: String): ByteArray? {
         DatagramSocket().use { socket ->
             protect(socket)   // ce socket ne doit pas repasser par notre propre tunnel
             socket.soTimeout = 5_000
-            socket.send(DatagramPacket(query, query.size, InetAddress.getByName(UPSTREAM_DNS), 53))
+            socket.send(DatagramPacket(query, query.size, InetAddress.getByName(server), 53))
             val buffer = ByteArray(4096)
             val reply = DatagramPacket(buffer, buffer.size)
             socket.receive(reply)
@@ -175,6 +190,9 @@ class FilterVpnService : VpnService() {
 
         /** Cloudflare for Families : bloque les logiciels malveillants et les contenus adultes. */
         private const val UPSTREAM_DNS = "1.1.1.3"
+
+        /** Cloudflare sans filtre : seulement pour les domaines de la liste blanche. */
+        private const val UNFILTERED_DNS = "1.1.1.1"
 
         fun start(context: Context) {
             context.startService(Intent(context, FilterVpnService::class.java))

@@ -35,6 +35,62 @@ object Filters {
     /** Un identifiant NextDNS valide : 6 caractères, lettres minuscules et chiffres. */
     fun isValidNextDnsId(id: String) = Regex("^[a-z0-9]{6}$").matches(id.trim().lowercase())
 
+    // --- Listes personnelles (comme les listes noire et blanche de NextDNS) ---
+
+    private const val KEY_DENY = "deny_list"
+    private const val KEY_ALLOW = "allow_list"
+
+    @Volatile private var denyCache: Set<String>? = null
+    @Volatile private var allowCache: Set<String>? = null
+
+    fun denyList(context: Context): Set<String> =
+        denyCache ?: readList(context, KEY_DENY).also { denyCache = it }
+
+    fun allowList(context: Context): Set<String> =
+        allowCache ?: readList(context, KEY_ALLOW).also { allowCache = it }
+
+    fun setLists(context: Context, deny: Set<String>, allow: Set<String>) {
+        prefs(context).edit()
+            .putString(KEY_DENY, deny.sorted().joinToString("\n"))
+            .putString(KEY_ALLOW, allow.sorted().joinToString("\n"))
+            .apply()
+        denyCache = deny
+        allowCache = allow
+    }
+
+    private fun readList(context: Context, key: String): Set<String> =
+        prefs(context).getString(key, "")!!.lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+    /**
+     * Transforme un texte collé (un domaine par ligne, ou séparés par des espaces / virgules)
+     * en liste de domaines propres. Accepte aussi des adresses complètes
+     * (« https://www.site.com/page » → « www.site.com »).
+     */
+    fun parseDomains(text: String): Set<String> =
+        text.split(Regex("[\\s,;]+"))
+            .map { raw ->
+                raw.trim().lowercase()
+                    .substringAfter("://")
+                    .substringBefore('/')
+                    .substringBefore('?')
+                    .removePrefix("*.")
+                    .trimEnd('.')
+            }
+            .filter { it.contains('.') && Regex("^[a-z0-9.-]+$").matches(it) }
+            .toSet()
+
+    /** Le domaine (ou l'un de ses domaines parents) est-il dans la liste ? */
+    fun matches(domain: String, list: Set<String>): Boolean {
+        if (list.isEmpty()) return false
+        var d = domain.lowercase().trimEnd('.')
+        while (true) {
+            if (d in list) return true
+            val dot = d.indexOf('.')
+            if (dot < 0) return false
+            d = d.substring(dot + 1)
+        }
+    }
+
     /** Secondes d'attente pour désactiver un filtre. */
     const val DISABLE_DELAY_SECONDS = 30
 
