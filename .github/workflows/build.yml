@@ -10,6 +10,9 @@ on:
   pull_request:
   workflow_dispatch:   # permet aussi de lancer la fabrication à la main
 
+permissions:
+  contents: write   # nécessaire pour publier l'APK dans « Releases »
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -37,3 +40,17 @@ jobs:
         with:
           name: projet-focus-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Publie l'APK sous un lien fixe, téléchargeable directement depuis un téléphone :
+      # https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus.apk
+      - name: Publier la dernière version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk projet-focus.apk
+          gh release view derniere-version >/dev/null 2>&1 || \
+            gh release create derniere-version --prerelease \
+              --title "Dernière version (test)" \
+              --notes "Version de test fabriquée automatiquement à chaque modification du code. Télécharge projet-focus.apk et installe-le sur ton téléphone Android."
+          gh release upload derniere-version projet-focus.apk --clobber
