@@ -29,6 +29,9 @@ class FocusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var currentPackage: String? = null
 
+    /** Dernière appli (hors accueil et hors nos écrans) qui était au premier plan. */
+    private var lastAppPackage: String? = null
+
     private val periodicCheck = object : Runnable {
         override fun run() {
             currentPackage?.let { pkg ->
@@ -56,26 +59,27 @@ class FocusAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
 
-        // L'écran des applis récentes est parfois affiché par l'interface système :
-        // on le repère avant d'ignorer le reste de l'interface système.
-        if (event.className?.toString()?.contains("recents", ignoreCase = true) == true) {
-            sessions.clear()
-            return
-        }
+        val className = event.className?.toString().orEmpty()
+        val isRecents = className.contains("recents", ignoreCase = true)
 
         // Ce qui s'affiche par-dessus une appli sans la remplacer (volet, clavier) : on ignore.
-        if (pkg in ignoredPackages()) return
+        // (L'écran des applis récentes, parfois affiché par l'interface système, est traité à part.)
+        if (!isRecents && pkg in ignoredPackages()) return
+
+        // Retour à l'écran d'accueil ou passage par les applis récentes (où l'on peut fermer
+        // une appli) : seule l'appli qu'on vient de quitter perd sa session.
+        // Exemple : appli → lien ouvert dans le navigateur → accueil → appli :
+        // c'est le navigateur qu'on a quitté, l'appli garde sa session.
+        if (isRecents || pkg in launcherPackages()) {
+            lastAppPackage?.let { sessions.remove(it) }
+            lastAppPackage = null
+            currentPackage = null
+            return
+        }
 
         currentPackage = pkg
         if (pkg == packageName) return   // nos propres écrans
-
-        // Retour à l'écran d'accueil ou passage par les applis récentes (où l'on peut fermer
-        // une appli) : la prochaine ouverture d'une appli sera une vraie ouverture.
-        val className = event.className?.toString().orEmpty()
-        if (pkg in launcherPackages() || className.contains("recents", ignoreCase = true)) {
-            sessions.clear()
-            return
-        }
+        lastAppPackage = pkg
 
         if (checkTimeLimit(pkg)) return
 
