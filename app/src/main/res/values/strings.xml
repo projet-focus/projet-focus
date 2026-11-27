@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Projet Focus</string>
+    <string name="welcome">Projet Focus\n\nVersion 0.1.0 : le squelette fonctionne.\nLes premières règles de blocage arrivent bientôt.</string>
+</resources>

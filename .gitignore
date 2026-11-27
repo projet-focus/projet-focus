@@ -1,0 +1,13 @@
+# Fichiers générés pendant la fabrication
+build/
+.gradle/
+*.apk
+*.aab
+
+# Réglages locaux et fichiers des éditeurs
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
