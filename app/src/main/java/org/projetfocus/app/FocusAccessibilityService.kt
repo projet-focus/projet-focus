@@ -13,9 +13,9 @@ import android.view.accessibility.AccessibilityEvent
  * Le « gardien » de l'appli.
  *
  * Android le prévient chaque fois qu'une nouvelle appli passe à l'écran.
- * Si cette appli a une limite et que le temps du jour est écoulé,
- * il ramène à l'accueil et affiche le panneau de blocage.
- * Tant qu'une appli limitée reste ouverte, il revérifie régulièrement.
+ * - Si le temps du jour est écoulé : retour à l'accueil + panneau de blocage (niveau 2).
+ * - Sinon, au niveau 3 : écran d'attente avant d'entrer dans l'appli.
+ * Tant qu'une appli limitée reste ouverte, il revérifie régulièrement le temps.
  */
 class FocusAccessibilityService : AccessibilityService() {
 
@@ -24,7 +24,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private val periodicCheck = object : Runnable {
         override fun run() {
-            currentPackage?.let { checkAndBlock(it) }
+            currentPackage?.let { checkTimeLimit(it) }
             handler.postDelayed(this, CHECK_INTERVAL_MS)
         }
     }
@@ -38,21 +38,36 @@ class FocusAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
 
-        // On ignore ce qui s'affiche par-dessus une appli sans la remplacer
-        // (volet de notifications, clavier) et notre propre appli.
+        // Ce qui s'affiche par-dessus une appli sans la remplacer (volet, clavier) : on ignore.
         if (pkg in ignoredPackages()) return
 
         currentPackage = pkg
-        checkAndBlock(pkg)
+        if (pkg == packageName) return   // nos propres écrans
+
+        // On a quitté l'appli autorisée : la prochaine ouverture repassera par l'attente.
+        if (pkg != approvedPackage) approvedPackage = null
+
+        if (checkTimeLimit(pkg)) return
+
+        val rule = RuleStore.find(this, pkg) ?: return
+        if (rule.level >= Levels.FRICTION && approvedPackage != pkg) {
+            startActivity(
+                Intent(this, FrictionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(FrictionActivity.EXTRA_PACKAGE, pkg)
+            )
+        }
     }
 
-    private fun checkAndBlock(pkg: String) {
-        if (pkg == packageName) return
-        val rule = RuleStore.find(this, pkg) ?: return
+    /** Bloque l'appli si son temps du jour est écoulé. Renvoie true si elle a été bloquée. */
+    private fun checkTimeLimit(pkg: String): Boolean {
+        if (pkg == packageName) return false
+        val rule = RuleStore.find(this, pkg) ?: return false
         val limitMs = rule.minutesPerDay * 60_000L
-        if (UsageTracker.usedTodayMs(this, pkg) < limitMs) return
+        if (UsageTracker.usedTodayMs(this, pkg) < limitMs) return false
 
         currentPackage = null
+        approvedPackage = null
         performGlobalAction(GLOBAL_ACTION_HOME)
         startActivity(
             Intent(this, BlockActivity::class.java)
@@ -60,6 +75,7 @@ class FocusAccessibilityService : AccessibilityService() {
                 .putExtra(BlockActivity.EXTRA_LABEL, rule.label)
                 .putExtra(BlockActivity.EXTRA_MINUTES, rule.minutesPerDay)
         )
+        return true
     }
 
     private fun ignoredPackages(): Set<String> {
@@ -77,6 +93,10 @@ class FocusAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val CHECK_INTERVAL_MS = 15_000L
+
+        /** Appli que l'utilisateur a choisi d'ouvrir après l'écran d'attente (niveau 3). */
+        @Volatile
+        var approvedPackage: String? = null
 
         /** Le service est-il activé dans les paramètres d'accessibilité ? */
         fun isEnabled(context: Context): Boolean {

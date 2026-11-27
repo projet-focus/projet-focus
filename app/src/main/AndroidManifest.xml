@@ -46,6 +46,14 @@
             android:launchMode="singleTask"
             android:taskAffinity=".block" />
 
+        <!-- Écran d'attente avant d'ouvrir une appli au niveau 3 (friction). -->
+        <activity
+            android:name=".FrictionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=".friction" />
+
         <!-- Service qui repère l'appli ouverte à l'écran et déclenche le blocage. -->
         <service
             android:name=".FocusAccessibilityService"

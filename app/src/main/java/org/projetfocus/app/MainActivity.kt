@@ -118,13 +118,24 @@ class MainActivity : Activity() {
 
             addView(text(rule.label, 17f, bold = true))
             addView(text(limitText, 14f, alpha = 0.7f))
-            addView(Button(this@MainActivity).apply {
-                text = "Supprimer"
+            addView(text(Levels.name(rule.level), 14f, alpha = 0.7f))
+
+            val buttons = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            buttons.addView(Button(this@MainActivity).apply {
+                text = "Modifier"
                 setOnClickListener {
-                    RuleStore.delete(this@MainActivity, rule.packageName)
-                    render()
+                    RuleEditor.show(this@MainActivity, rule.packageName, rule.label) { render() }
                 }
             })
+            buttons.addView(Button(this@MainActivity).apply {
+                text = "Supprimer"
+                setOnClickListener {
+                    RuleEditor.confirmDelete(this@MainActivity, rule) { render() }
+                }
+            })
+            addView(buttons)
         }
 
     private fun section(title: String) =
