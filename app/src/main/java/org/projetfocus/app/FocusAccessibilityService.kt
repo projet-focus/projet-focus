@@ -81,6 +81,12 @@ class FocusAccessibilityService : AccessibilityService() {
         if (pkg == packageName) return   // nos propres écrans
         lastAppPackage = pkg
 
+        if (Filters.blockGameApps(this) && Filters.isGame(this, pkg)) {
+            showBlock(pkg, "Les jeux sont bloqués",
+                "Tu as choisi de bloquer les applis de jeux.\nFais autre chose de ta soirée 🙂")
+            return
+        }
+
         if (checkTimeLimit(pkg)) return
 
         val rule = RuleStore.find(this, pkg) ?: return
@@ -105,16 +111,24 @@ class FocusAccessibilityService : AccessibilityService() {
         val limitMs = rule.minutesPerDay * 60_000L
         if (UsageTracker.usedTodayMs(this, pkg) < limitMs) return false
 
+        showBlock(pkg, "Temps écoulé",
+            "Tu as utilisé tes ${rule.minutesPerDay} min de ${rule.label} pour aujourd'hui.\n" +
+                "On se retrouve demain.")
+        return true
+    }
+
+    /** Retour à l'accueil + panneau de blocage. */
+    private fun showBlock(pkg: String, title: String, message: String) {
         currentPackage = null
+        lastAppPackage = null
         sessions.remove(pkg)
         performGlobalAction(GLOBAL_ACTION_HOME)
         startActivity(
             Intent(this, BlockActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(BlockActivity.EXTRA_LABEL, rule.label)
-                .putExtra(BlockActivity.EXTRA_MINUTES, rule.minutesPerDay)
+                .putExtra(BlockActivity.EXTRA_TITLE, title)
+                .putExtra(BlockActivity.EXTRA_MESSAGE, message)
         )
-        return true
     }
 
     private fun isInSession(pkg: String): Boolean {

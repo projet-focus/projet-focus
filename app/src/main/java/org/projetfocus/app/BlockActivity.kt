@@ -8,7 +8,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Panneau affiché quand le temps du jour est écoulé (niveau 2 : blocage). */
+/** Panneau de blocage : temps du jour écoulé (niveau 2) ou appli de jeu filtrée. */
 class BlockActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,8 +22,8 @@ class BlockActivity : Activity() {
     }
 
     private fun render(intent: Intent) {
-        val label = intent.getStringExtra(EXTRA_LABEL) ?: "cette appli"
-        val minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Bloqué"
+        val message = intent.getStringExtra(EXTRA_MESSAGE) ?: ""
         val pad = dp(32)
 
         val layout = LinearLayout(this).apply {
@@ -38,13 +38,13 @@ class BlockActivity : Activity() {
             gravity = Gravity.CENTER
         })
         layout.addView(TextView(this).apply {
-            text = "Temps écoulé"
+            text = title
             textSize = 28f
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, dp(8))
         })
         layout.addView(TextView(this).apply {
-            text = "Tu as utilisé tes $minutes min de $label pour aujourd'hui.\nOn se retrouve demain."
+            text = message
             textSize = 17f
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(32))
@@ -74,7 +74,7 @@ class BlockActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        const val EXTRA_LABEL = "label"
-        const val EXTRA_MINUTES = "minutes"
+        const val EXTRA_TITLE = "title"
+        const val EXTRA_MESSAGE = "message"
     }
 }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
+import android.net.VpnService
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -15,7 +16,8 @@ import android.widget.TextView
 /**
  * Écran principal :
  * 1. les deux autorisations nécessaires, avec un bouton pour les activer ;
- * 2. la liste des limites, avec le temps déjà utilisé aujourd'hui.
+ * 2. la liste des limites, avec le temps déjà utilisé aujourd'hui ;
+ * 3. les filtres (applis de jeux, sites adultes et de jeux).
  */
 class MainActivity : Activity() {
 
@@ -32,6 +34,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Si le filtre web est activé mais que le VPN s'est arrêté, on le relance.
+        if (Filters.webFilter(this) && VpnService.prepare(this) == null) {
+            FilterVpnService.start(this)
+        }
         render()   // on rafraîchit à chaque retour sur l'écran
     }
 
@@ -89,6 +95,105 @@ class MainActivity : Activity() {
                 startActivity(Intent(this@MainActivity, AppPickerActivity::class.java))
             }
         })
+
+        // --- Filtres ---
+        content.addView(section("Filtres"))
+
+        content.addView(filterRow(
+            on = Filters.blockGameApps(this),
+            title = "Bloquer les applis de jeux",
+            why = "Toutes les applis classées « Jeux » sont bloquées dès leur ouverture.",
+            enable = {
+                Filters.setBlockGameApps(this, true)
+                render()
+            },
+            disable = {
+                Filters.setBlockGameApps(this, false)
+                render()
+            },
+        ))
+
+        content.addView(filterRow(
+            on = Filters.webFilter(this),
+            title = "Filtre web anti-porno et anti-jeux",
+            why = "Bloque les sites adultes et les sites de jeux dans toutes les applis, " +
+                "grâce à un VPN local : rien ne quitte ton téléphone, à part les demandes " +
+                "d'adresse envoyées au service de filtrage Cloudflare for Families.",
+            enable = { enableWebFilter() },
+            disable = {
+                Filters.setWebFilter(this, false)
+                FilterVpnService.stop(this)
+                render()
+            },
+        ))
+
+        if (Filters.webFilter(this)) {
+            content.addView(text(
+                "Si un site adulte passe quand même : vérifie que le « DNS privé » d'Android " +
+                    "est sur « Automatique » ou « Désactivé » (Paramètres → Réseau), et que " +
+                    "le « DNS sécurisé » de ton navigateur est désactivé. Pour que le filtre " +
+                    "redémarre tout seul, active « VPN permanent » pour Projet Focus " +
+                    "dans les paramètres VPN d'Android.",
+                13f, alpha = 0.7f,
+            ))
+        }
+    }
+
+    private fun filterRow(
+        on: Boolean,
+        title: String,
+        why: String,
+        enable: () -> Unit,
+        disable: () -> Unit,
+    ): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+            addView(text((if (on) "🛡️ " else "⚪ ") + title, 16f, bold = true))
+            addView(text(why, 14f, alpha = 0.7f))
+            addView(Button(this@MainActivity).apply {
+                text = if (on) "Désactiver" else "Activer"
+                setOnClickListener {
+                    if (!on) {
+                        enable()   // activer : immédiat
+                    } else {
+                        Friction.confirm(
+                            activity = this@MainActivity,
+                            title = "Désactiver le filtre ?",
+                            message = "Tu veux désactiver « $title ».\n\n" +
+                                "Prends quelques secondes pour y réfléchir : est-ce une vraie " +
+                                "nécessité, ou une envie du moment ?",
+                            seconds = Filters.DISABLE_DELAY_SECONDS,
+                            confirmLabel = "Désactiver",
+                            onConfirm = disable,
+                        )
+                    }
+                }
+            })
+        }
+
+    private fun enableWebFilter() {
+        // Android demande l'accord de l'utilisateur la première fois qu'une appli crée un VPN.
+        val consent = VpnService.prepare(this)
+        if (consent != null) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(consent, REQUEST_VPN)
+        } else {
+            startWebFilter()
+        }
+    }
+
+    private fun startWebFilter() {
+        Filters.setWebFilter(this, true)
+        FilterVpnService.start(this)
+        render()
+    }
+
+    @Deprecated("Toujours fonctionnel pour une Activity simple.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_VPN && resultCode == RESULT_OK) startWebFilter()
     }
 
     private fun permissionRow(ok: Boolean, title: String, why: String, open: () -> Unit): View =
@@ -155,4 +260,8 @@ class MainActivity : Activity() {
         packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_VPN = 1
+    }
 }
