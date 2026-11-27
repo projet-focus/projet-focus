@@ -70,7 +70,7 @@ class FrictionActivity : Activity() {
         val continueButton = Button(this).apply {
             isEnabled = false
             setOnClickListener {
-                FocusAccessibilityService.approvedPackage = pkg
+                FocusAccessibilityService.approve(pkg)
                 packageManager.getLaunchIntentForPackage(pkg)?.let {
                     startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }

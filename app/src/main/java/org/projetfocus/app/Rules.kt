@@ -29,21 +29,36 @@ data class Rule(
 
 /** Les niveaux de restriction, tels que définis dans le cahier des charges. */
 object Levels {
+    /** Niveau 1 : rien n'est bloqué, on voit simplement le temps passé. */
+    const val FREE = 1
+
     /** Niveau 2 : un panneau de blocage s'affiche quand le temps du jour est écoulé. */
     const val BLOCK = 2
 
     /** Niveau 3 : en plus, un temps d'attente à chaque ouverture de l'appli. */
     const val FRICTION = 3
 
+    /** Niveaux qu'on peut choisir aujourd'hui. */
+    val available = listOf(FREE, BLOCK, FRICTION)
+
+    /** Niveaux prévus mais pas encore construits (affichés grisés). */
+    val upcoming = listOf(4, 5)
+
     fun name(level: Int): String = when (level) {
+        FREE -> "Niveau 1 · Libre"
         BLOCK -> "Niveau 2 · Blocage"
         FRICTION -> "Niveau 3 · Friction"
+        4 -> "Niveau 4 · Verrou temporaire"
+        5 -> "Niveau 5 · Verrou définitif"
         else -> "Niveau $level"
     }
 
     fun description(level: Int): String = when (level) {
+        FREE -> "Rien n'est bloqué : tu vois simplement ton temps passé."
         BLOCK -> "Panneau de blocage quand le temps du jour est écoulé."
         FRICTION -> "En plus, un temps d'attente à chaque ouverture de l'appli."
+        4 -> "Règle impossible à modifier jusqu'à une date choisie. (bientôt)"
+        5 -> "Règle impossible à modifier, sans date de fin. (bientôt)"
         else -> ""
     }
 
@@ -53,7 +68,8 @@ object Levels {
     /** Secondes d'attente pour assouplir ou supprimer une règle, selon son niveau. */
     fun loosenDelaySeconds(level: Int): Int = when {
         level >= FRICTION -> 30
-        else -> 10
+        level == BLOCK -> 10
+        else -> 0
     }
 }
 

@@ -27,13 +27,16 @@ object RuleEditor {
             existing?.let { setText(it.minutesPerDay.toString()) }
         }
 
-        val levels = listOf(Levels.BLOCK, Levels.FRICTION)
         val radios = RadioGroup(activity)
-        levels.forEach { level ->
+        (Levels.available + Levels.upcoming).forEach { level ->
             radios.addView(RadioButton(activity).apply {
                 id = level
                 text = "${Levels.name(level)}\n${Levels.description(level)}"
                 setPadding(0, pad / 4, 0, pad / 4)
+                if (level in Levels.upcoming) {
+                    isEnabled = false
+                    alpha = 0.5f
+                }
             })
         }
         radios.check(existing?.level ?: Levels.BLOCK)
@@ -52,7 +55,7 @@ object RuleEditor {
 
         AlertDialog.Builder(activity)
             .setTitle(label)
-            .setView(layout)
+            .setView(android.widget.ScrollView(activity).apply { addView(layout) })
             .setPositiveButton("Enregistrer") { _, _ ->
                 val minutes = minutesInput.text.toString().toIntOrNull()
                 if (minutes == null || minutes < 0) {
@@ -61,7 +64,9 @@ object RuleEditor {
                 }
                 val rule = Rule(packageName, label, minutes, radios.checkedRadioButtonId)
 
-                if (existing != null && rule.isLooserThan(existing)) {
+                if (existing != null && rule.isLooserThan(existing) &&
+                    Levels.loosenDelaySeconds(existing.level) > 0
+                ) {
                     Friction.confirm(
                         activity = activity,
                         title = "Assouplir la règle ?",
@@ -85,6 +90,11 @@ object RuleEditor {
 
     /** Supprimer une règle, c'est l'assouplir au maximum : toujours avec compte à rebours. */
     fun confirmDelete(activity: Activity, rule: Rule, onDeleted: () -> Unit) {
+        if (Levels.loosenDelaySeconds(rule.level) == 0) {
+            RuleStore.delete(activity, rule.packageName)
+            onDeleted()
+            return
+        }
         Friction.confirm(
             activity = activity,
             title = "Supprimer la règle ?",

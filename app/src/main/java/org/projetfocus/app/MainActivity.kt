@@ -114,7 +114,9 @@ class MainActivity : Activity() {
             } else {
                 "${rule.minutesPerDay} min par jour"
             }
-            val limitText = if (rule.minutesPerDay == 0) "Bloquée toute la journée" else usage
+            val limitText =
+                if (rule.minutesPerDay == 0 && rule.level >= Levels.BLOCK) "Bloquée toute la journée"
+                else usage
 
             addView(text(rule.label, 17f, bold = true))
             addView(text(limitText, 14f, alpha = 0.7f))
