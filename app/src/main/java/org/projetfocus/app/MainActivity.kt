@@ -96,6 +96,29 @@ class MainActivity : Activity() {
             }
         })
 
+        // --- Fonctions avancées ---
+        content.addView(section("Fonctions avancées"))
+        content.addView(text(
+            "Bloquer seulement une partie d'une appli, en gardant le reste utilisable. " +
+                "Expérimental : les applis changent souvent leur interface.",
+            13f, alpha = 0.7f,
+        ))
+        AdvancedBlocks.all.forEach { block ->
+            content.addView(filterRow(
+                on = AdvancedBlocks.isEnabled(this, block),
+                title = block.title,
+                why = block.description,
+                enable = {
+                    AdvancedBlocks.setEnabled(this, block, true)
+                    render()
+                },
+                disable = {
+                    AdvancedBlocks.setEnabled(this, block, false)
+                    render()
+                },
+            ))
+        }
+
         // --- Filtres ---
         content.addView(section("Filtres"))
 
@@ -167,6 +190,50 @@ class MainActivity : Activity() {
                     "dans les paramètres VPN d'Android.",
                 13f, alpha = 0.7f,
             ))
+        }
+
+        toolsSection()
+    }
+
+    private fun toolsSection() {
+        content.addView(section("Outils (développement)"))
+        content.addView(text(
+            "Capture la structure d'un écran (boutons, onglets, identifiants) pour aider à créer " +
+                "de nouveaux blocages. ⚠️ La capture contient le texte affiché : évite un écran " +
+                "avec des messages privés.",
+            13f, alpha = 0.7f,
+        ))
+        content.addView(Button(this).apply {
+            text = "📸 Capturer l'écran suivant (dans 8 s)"
+            setOnClickListener {
+                val service = FocusAccessibilityService.instance
+                if (service == null) {
+                    android.widget.Toast.makeText(
+                        this@MainActivity, "Active d'abord le service d'accessibilité.",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                } else {
+                    service.scheduleCapture(8_000)
+                    android.widget.Toast.makeText(
+                        this@MainActivity, "Ouvre l'écran à capturer. Capture dans 8 secondes…",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        })
+        val capture = ScreenInspector.read(this)
+        if (capture != null) {
+            content.addView(Button(this).apply {
+                text = "📋 Copier la dernière capture"
+                setOnClickListener {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Capture", capture))
+                    android.widget.Toast.makeText(
+                        this@MainActivity, "Capture copiée (${capture.lines().size} lignes).",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            })
         }
     }
 

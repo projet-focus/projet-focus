@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -51,6 +52,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         handler.postDelayed(periodicCheck, CHECK_INTERVAL_MS)
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
@@ -63,6 +65,10 @@ class FocusAccessibilityService : AccessibilityService() {
         if (pkg in protectedSystemPackages && RuleStore.anyLocked(this)) {
             if (guardSystemScreen(pkg)) return
         }
+
+        // Fonctions avancées : sections bloquées dans certaines applis (ex. Actus de WhatsApp).
+        val sectionBlocks = AdvancedBlocks.enabledFor(this, pkg)
+        if (sectionBlocks.isNotEmpty()) checkSections(pkg, sectionBlocks)
 
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
@@ -168,6 +174,41 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private var lastGuardCheck = 0L
 
+    /** Si une section bloquée est à l'écran, on en sort (ex. clic sur l'onglet Discussions). */
+    private fun checkSections(pkg: String, blocks: List<SectionBlock>) {
+        val now = now()
+        if (now - lastSectionCheck < 400) return
+        lastSectionCheck = now
+
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != pkg) return
+        for (block in blocks) {
+            if (!block.detect(root)) continue
+            if (!AdvancedBlocks.clickOn(root, block.escapeTo)) performGlobalAction(GLOBAL_ACTION_BACK)
+            if (now - lastSectionToast > 5_000) {
+                lastSectionToast = now
+                Toast.makeText(this, "Bloqué par Projet Focus : ${block.title}", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+    }
+
+    private var lastSectionCheck = 0L
+    private var lastSectionToast = 0L
+
+    /** Outil de capture : enregistre la structure de l'écran affiché dans [delayMs] ms. */
+    fun scheduleCapture(delayMs: Long) {
+        handler.postDelayed({
+            val root = rootInActiveWindow
+            if (root == null) {
+                Toast.makeText(this, "Capture impossible : écran illisible.", Toast.LENGTH_LONG).show()
+            } else {
+                ScreenInspector.save(this, root)
+                Toast.makeText(this, "📸 Capture enregistrée (${root.packageName})", Toast.LENGTH_LONG).show()
+            }
+        }, delayMs)
+    }
+
     private val installerPackages = setOf(
         "com.google.android.packageinstaller",
         "com.android.packageinstaller",
@@ -215,6 +256,7 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         handler.removeCallbacks(periodicCheck)
         runCatching { unregisterReceiver(screenOffReceiver) }
         super.onDestroy()
@@ -222,6 +264,11 @@ class FocusAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val CHECK_INTERVAL_MS = 15_000L
+
+        /** Service en cours d'exécution (pour l'outil de capture), ou null s'il est coupé. */
+        @Volatile
+        var instance: FocusAccessibilityService? = null
+            private set
 
         /** Temps passé hors de l'appli au-delà duquel la session se termine. */
         private const val SESSION_GAP_MS = 5 * 60_000L
