@@ -152,17 +152,40 @@ class FocusAccessibilityService : AccessibilityService() {
      */
     private fun guardSystemScreen(pkg: String): Boolean {
         val now = now()
-        if (now - lastGuardCheck < 300) return false
+        // Pour économiser la batterie, on ne vérifie pas plus de 3 fois par seconde. Mais on
+        // programme toujours une vérification juste après : l'écran final n'échappe jamais
+        // au contrôle (avant, une page encore en chargement pouvait passer à travers).
+        if (now - lastGuardCheck < 300) {
+            if (!guardRecheckPending) {
+                guardRecheckPending = true
+                handler.postDelayed({
+                    guardRecheckPending = false
+                    rootInActiveWindow?.packageName?.toString()
+                        ?.takeIf { it in protectedSystemPackages }
+                        ?.let { guardSystemScreen(it) }
+                }, 320)
+            }
+            return false
+        }
         lastGuardCheck = now
 
         val root = rootInActiveWindow ?: return false
         val appName = getString(R.string.app_name)
         fun has(text: String) = root.findAccessibilityNodeInfosByText(text).isNotEmpty()
 
-        if (!has(appName)) return false
-        val dangerous = pkg in installerPackages ||
-            dangerousWords.any { has(it) } ||
-            has(getString(R.string.accessibility_description).take(40))
+        val showsOurApp = has(appName)
+        val dangerous = when {
+            // Écran d'installation : une MISE À JOUR officielle est autorisée (elle garde les
+            // règles et les verrous) ; une désinstallation est bloquée.
+            pkg in installerPackages -> showsOurApp && uninstallWords.any { has(it) }
+            // Page d'infos de Projet Focus, ou réglage de son service d'accessibilité.
+            showsOurApp -> dangerousWords.any { has(it) } ||
+                has(getString(R.string.accessibility_description).take(40))
+            // Fenêtre de confirmation (« Forcer l'arrêt ? », « Effacer les données ? ») qui ne
+            // contient pas le nom de l'appli : bloquée si on sortait juste de sa page d'infos.
+            else -> now - ourAppInfoSeenAt < 15_000 && dangerousWords.any { has(it) }
+        }
+        if (showsOurApp && dangerousWords.any { has(it) }) ourAppInfoSeenAt = now
         if (!dangerous) return false
 
         performGlobalAction(GLOBAL_ACTION_BACK)
@@ -173,6 +196,10 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private var lastGuardCheck = 0L
+    private var guardRecheckPending = false
+    private var ourAppInfoSeenAt = 0L
+
+    private val uninstallWords = listOf("Désinstaller", "Uninstall")
 
     /** Si une section bloquée est à l'écran, on en sort (ex. clic sur l'onglet Discussions). */
     private fun checkSections(pkg: String, blocks: List<SectionBlock>) {
