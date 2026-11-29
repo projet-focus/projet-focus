@@ -56,8 +56,15 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        event ?: return
         val pkg = event.packageName?.toString() ?: return
+
+        // Protection des verrous : on surveille les Réglages et l'écran de désinstallation.
+        if (pkg in protectedSystemPackages && RuleStore.anyLocked(this)) {
+            if (guardSystemScreen(pkg)) return
+        }
+
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val className = event.className?.toString().orEmpty()
         val isRecents = className.contains("recents", ignoreCase = true)
@@ -90,7 +97,7 @@ class FocusAccessibilityService : AccessibilityService() {
         if (checkTimeLimit(pkg)) return
 
         val rule = RuleStore.find(this, pkg) ?: return
-        if (rule.level < Levels.FRICTION) return
+        if (rule.effectiveLevel() < Levels.FRICTION) return
 
         if (isInSession(pkg)) {
             sessions[pkg] = now()   // toujours dans l'appli : on prolonge la session
@@ -107,7 +114,7 @@ class FocusAccessibilityService : AccessibilityService() {
     private fun checkTimeLimit(pkg: String): Boolean {
         if (pkg == packageName) return false
         val rule = RuleStore.find(this, pkg) ?: return false
-        if (rule.level < Levels.BLOCK) return false   // niveau 1 : on ne bloque rien
+        if (rule.effectiveLevel() < Levels.BLOCK) return false   // niveau 1 : on ne bloque rien
         val limitMs = rule.minutesPerDay * 60_000L
         if (UsageTracker.usedTodayMs(this, pkg) < limitMs) return false
 
@@ -130,6 +137,51 @@ class FocusAccessibilityService : AccessibilityService() {
                 .putExtra(BlockActivity.EXTRA_MESSAGE, message)
         )
     }
+
+    /**
+     * Quand une règle est verrouillée, empêche d'atteindre les écrans Android qui permettraient
+     * d'annuler le verrou : infos de l'appli Projet Focus (désinstaller, forcer l'arrêt,
+     * effacer les données), réglage de son service d'accessibilité, confirmation de désinstallation.
+     * Renvoie true si l'écran a été bloqué.
+     */
+    private fun guardSystemScreen(pkg: String): Boolean {
+        val now = now()
+        if (now - lastGuardCheck < 300) return false
+        lastGuardCheck = now
+
+        val root = rootInActiveWindow ?: return false
+        val appName = getString(R.string.app_name)
+        fun has(text: String) = root.findAccessibilityNodeInfosByText(text).isNotEmpty()
+
+        if (!has(appName)) return false
+        val dangerous = pkg in installerPackages ||
+            dangerousWords.any { has(it) } ||
+            has(getString(R.string.accessibility_description).take(40))
+        if (!dangerous) return false
+
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        showBlock(pkg, "Verrou actif",
+            "Tu as verrouillé au moins une règle.\nLes réglages qui permettraient de " +
+                "désinstaller ou de désactiver Projet Focus sont bloqués jusqu'à la fin du verrou.")
+        return true
+    }
+
+    private var lastGuardCheck = 0L
+
+    private val installerPackages = setOf(
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller",
+    )
+
+    private val protectedSystemPackages = setOf("com.android.settings") + installerPackages
+
+    /** Mots des boutons dangereux sur la page d'infos d'une appli (français et anglais). */
+    private val dangerousWords = listOf(
+        "Désinstaller", "Uninstall",
+        "Forcer l'arrêt", "Force stop",
+        "Vider le stockage", "Effacer les données", "Clear storage", "Clear data",
+        "Archiver", "Archive",
+    )
 
     private fun isInSession(pkg: String): Boolean {
         val lastSeen = sessions[pkg] ?: return false

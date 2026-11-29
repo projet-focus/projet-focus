@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Projet Focus</string>
     <string name="picker_title">Choisir une appli</string>
-    <string name="accessibility_description">Projet Focus repère quelle appli est ouverte pour appliquer tes limites de temps. Il ne lit pas le contenu de ton écran et n\'envoie aucune donnée.</string>
+    <string name="accessibility_description">Projet Focus repère quelle appli est ouverte pour appliquer tes limites de temps. Quand une règle est verrouillée, il lit aussi le texte des Réglages pour t\'empêcher de désinstaller ou de désactiver l\'appli. Aucune donnée n\'est envoyée.</string>
 </resources>

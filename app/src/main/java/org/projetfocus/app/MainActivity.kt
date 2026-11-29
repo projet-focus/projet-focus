@@ -315,7 +315,8 @@ class MainActivity : Activity() {
 
             addView(text(rule.label, 17f, bold = true))
             addView(text(limitText, 14f, alpha = 0.7f))
-            addView(text(Levels.name(rule.level), 14f, alpha = 0.7f))
+            addView(text(Levels.name(rule.effectiveLevel()), 14f, alpha = 0.7f))
+            if (rule.isLocked()) addView(text("🔒 " + RuleEditor.lockText(rule), 14f, bold = true))
 
             val buttons = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -326,7 +327,7 @@ class MainActivity : Activity() {
                     RuleEditor.show(this@MainActivity, rule.packageName, rule.label) { render() }
                 }
             })
-            buttons.addView(Button(this@MainActivity).apply {
+            if (!rule.isLocked()) buttons.addView(Button(this@MainActivity).apply {
                 text = "Supprimer"
                 setOnClickListener {
                     RuleEditor.confirmDelete(this@MainActivity, rule) { render() }

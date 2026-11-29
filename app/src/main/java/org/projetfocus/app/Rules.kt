@@ -11,20 +11,34 @@ import org.json.JSONObject
  * @param label nom affiché (ex. « WhatsApp »)
  * @param minutesPerDay temps autorisé par jour, en minutes (0 = bloquée toute la journée)
  * @param level niveau de restriction (voir [Levels])
+ * @param lockUntil niveau 4 : fin du verrou (millisecondes) ; niveau 5 : [Long.MAX_VALUE]
  */
 data class Rule(
     val packageName: String,
     val label: String,
     val minutesPerDay: Int,
     val level: Int = Levels.BLOCK,
+    val lockUntil: Long = 0L,
 ) {
+    /** La règle est-elle verrouillée en ce moment (niveau 4 en cours, ou niveau 5) ? */
+    fun isLocked(now: Long = System.currentTimeMillis()): Boolean =
+        level == Levels.PERMANENT_LOCK || (level == Levels.TEMPORARY_LOCK && now < lockUntil)
+
+    /** Un niveau 4 dont le verrou est terminé se comporte comme un niveau 3. */
+    fun effectiveLevel(now: Long = System.currentTimeMillis()): Int =
+        if (level == Levels.TEMPORARY_LOCK && !isLocked(now)) Levels.FRICTION else level
+
     /**
      * Cette règle est-elle plus souple que [other] ?
-     * (plus de minutes ou niveau plus bas)
+     * (plus de minutes, niveau plus bas, ou verrou qui finit plus tôt)
      * Assouplir une règle doit coûter un effort ; la durcir est immédiat.
      */
-    fun isLooserThan(other: Rule): Boolean =
-        minutesPerDay > other.minutesPerDay || level < other.level
+    fun isLooserThan(other: Rule): Boolean {
+        val now = System.currentTimeMillis()
+        return minutesPerDay > other.minutesPerDay ||
+            effectiveLevel(now) < other.effectiveLevel(now) ||
+            (other.isLocked(now) && lockUntil < other.lockUntil)
+    }
 }
 
 /** Les niveaux de restriction, tels que définis dans le cahier des charges. */
@@ -38,18 +52,21 @@ object Levels {
     /** Niveau 3 : en plus, un temps d'attente à chaque ouverture de l'appli. */
     const val FRICTION = 3
 
-    /** Niveaux qu'on peut choisir aujourd'hui. */
-    val available = listOf(FREE, BLOCK, FRICTION)
+    /** Niveau 4 : la règle ne peut plus être assouplie jusqu'à une date choisie. */
+    const val TEMPORARY_LOCK = 4
 
-    /** Niveaux prévus mais pas encore construits (affichés grisés). */
-    val upcoming = listOf(4, 5)
+    /** Niveau 5 : la règle ne peut plus être assouplie, sans date de fin. */
+    const val PERMANENT_LOCK = 5
+
+    /** Niveaux qu'on peut choisir. */
+    val available = listOf(FREE, BLOCK, FRICTION, TEMPORARY_LOCK, PERMANENT_LOCK)
 
     fun name(level: Int): String = when (level) {
         FREE -> "Niveau 1 · Libre"
         BLOCK -> "Niveau 2 · Blocage"
         FRICTION -> "Niveau 3 · Friction"
-        4 -> "Niveau 4 · Verrou temporaire"
-        5 -> "Niveau 5 · Verrou définitif"
+        TEMPORARY_LOCK -> "Niveau 4 · Verrou temporaire"
+        PERMANENT_LOCK -> "Niveau 5 · Verrou définitif"
         else -> "Niveau $level"
     }
 
@@ -57,8 +74,8 @@ object Levels {
         FREE -> "Rien n'est bloqué : tu vois simplement ton temps passé."
         BLOCK -> "Panneau de blocage quand le temps du jour est écoulé."
         FRICTION -> "En plus, un temps d'attente à chaque ouverture de l'appli."
-        4 -> "Règle impossible à modifier jusqu'à une date choisie. (bientôt)"
-        5 -> "Règle impossible à modifier, sans date de fin. (bientôt)"
+        TEMPORARY_LOCK -> "Friction + règle impossible à assouplir jusqu'à une date choisie."
+        PERMANENT_LOCK -> "Friction + règle impossible à assouplir, sans date de fin."
         else -> ""
     }
 
@@ -89,6 +106,7 @@ object RuleStore {
                 label = o.getString("label"),
                 minutesPerDay = o.getInt("minutes"),
                 level = o.optInt("level", Levels.BLOCK),   // règles créées avant la v0.3.0
+                lockUntil = o.optLong("lockUntil", 0L),
             )
         }
     }
@@ -101,6 +119,9 @@ object RuleStore {
         val rules = all(context).filter { it.packageName != rule.packageName } + rule
         write(context, rules)
     }
+
+    /** Au moins une règle est-elle verrouillée ? (active la protection anti-contournement) */
+    fun anyLocked(context: Context): Boolean = all(context).any { it.isLocked() }
 
     fun delete(context: Context, packageName: String) {
         write(context, all(context).filter { it.packageName != packageName })
@@ -115,6 +136,7 @@ object RuleStore {
                     .put("label", r.label)
                     .put("minutes", r.minutesPerDay)
                     .put("level", r.level)
+                    .put("lockUntil", r.lockUntil)
             )
         }
         prefs(context).edit().putString(KEY, array.toString()).apply()

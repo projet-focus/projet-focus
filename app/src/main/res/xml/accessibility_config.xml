@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Le service écoute seulement les changements d'appli à l'écran.
-     Il ne lit pas le contenu des écrans (canRetrieveWindowContent="false"). -->
+<!-- Le service écoute les changements d'appli à l'écran.
+     Il lit le texte de l'écran UNIQUEMENT dans les Réglages et l'écran de désinstallation,
+     et seulement quand une règle est verrouillée (niveaux 4 et 5), pour empêcher
+     de désinstaller ou de désactiver Projet Focus. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="false"
+    android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_description"
     android:notificationTimeout="100" />
