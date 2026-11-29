@@ -56,6 +56,39 @@ object AdvancedBlocks {
             escapeIds = listOf("com.instagram.android:id/direct_tab"),
             escapeTo = listOf("Messages", "Message", "Direct"),
         ),
+        SectionBlock(
+            id = "tiktok_inbox_only",
+            packageName = "com.zhiliaoapp.musically",
+            title = "TikTok : messagerie seulement",
+            description = "Le fil (Pour toi, Abonnements, Amis) renvoie vers la boîte de " +
+                "réception. Messages et profil restent accessibles.",
+            // Repérage repris du script Curbox de Corentin : fil = « Home » ou « Friends »
+            // sélectionné, ou « For You » affiché, avec la barre du bas visible.
+            detect = { root ->
+                val navVisible = hasExact(root, listOf("Inbox", "Boîte de réception"))
+                navVisible && (
+                    selectedTab(root, listOf("Home", "Accueil", "Friends", "Amis")) ||
+                        hasExact(root, listOf("For You", "Pour toi"))
+                    )
+            },
+            escapeTo = listOf("Inbox", "Boîte de réception"),
+        ),
+        SectionBlock(
+            id = "snapchat_chat_camera_only",
+            packageName = "com.snapchat.android",
+            title = "Snapchat : caméra et chat seulement",
+            description = "Spotlight et Stories renvoient vers le chat. " +
+                "Caméra, messages et appels restent accessibles.",
+            detect = { root ->
+                selectedTab(root, listOf("Spotlight", "Stories")) ||
+                    selectedById(root, listOf(
+                        "com.snapchat.android:id/ngs_spotlight_icon_container",
+                        "com.snapchat.android:id/ngs_community_icon_container",
+                    ))
+            },
+            escapeIds = listOf("com.snapchat.android:id/ngs_chat_icon_container"),
+            escapeTo = listOf("Chat"),
+        ),
     )
 
     // --- Réglages (activé / désactivé) ---
@@ -79,6 +112,20 @@ object AdvancedBlocks {
         names.any { name ->
             root.findAccessibilityNodeInfosByText(name).any { node ->
                 node.matches(name) && (node.isSelected || node.parent?.isSelected == true)
+            }
+        }
+
+    /** Un élément portant exactement l'un des [names] (texte ou description) est-il affiché ? */
+    fun hasExact(root: AccessibilityNodeInfo, names: List<String>): Boolean =
+        names.any { name ->
+            root.findAccessibilityNodeInfosByText(name).any { it.matches(name) && it.isVisibleToUser }
+        }
+
+    /** Un élément portant l'un des identifiants internes [ids] est-il sélectionné ? */
+    fun selectedById(root: AccessibilityNodeInfo, ids: List<String>): Boolean =
+        ids.any { id ->
+            root.findAccessibilityNodeInfosByViewId(id).any { node ->
+                node.isSelected || (0 until node.childCount).any { node.getChild(it)?.isSelected == true }
             }
         }
 
