@@ -22,7 +22,9 @@ data class SectionBlock(
     /** Renvoie true si la section indésirable est affichée. */
     val detect: (AccessibilityNodeInfo) -> Boolean,
     /** Textes (ou descriptions) de l'élément sur lequel cliquer pour sortir de la section. */
-    val escapeTo: List<String>,
+    val escapeTo: List<String> = emptyList(),
+    /** Identifiants internes de l'élément sur lequel cliquer (essayés en premier). */
+    val escapeIds: List<String> = emptyList(),
 )
 
 object AdvancedBlocks {
@@ -36,6 +38,23 @@ object AdvancedBlocks {
                 "Discussions, communautés et appels restent utilisables.",
             detect = { root -> selectedTab(root, listOf("Actus", "Updates")) },
             escapeTo = listOf("Discussions", "Chats"),
+        ),
+        SectionBlock(
+            id = "instagram_messages_only",
+            packageName = "com.instagram.android",
+            title = "Instagram : messagerie seulement",
+            description = "Accueil, Explorer et Reels renvoient vers la messagerie. " +
+                "Messages, profils (s'abonner, se désabonner) et reels reçus en message " +
+                "restent accessibles.",
+            detect = { root ->
+                selectedTab(root, listOf(
+                    "Home", "Accueil",
+                    "Search and explore", "Rechercher et explorer", "Search", "Rechercher",
+                    "Reels",
+                ))
+            },
+            escapeIds = listOf("com.instagram.android:id/direct_tab"),
+            escapeTo = listOf("Messages", "Message", "Direct"),
         ),
     )
 
@@ -62,6 +81,18 @@ object AdvancedBlocks {
                 node.matches(name) && (node.isSelected || node.parent?.isSelected == true)
             }
         }
+
+    /** Clique sur l'élément portant l'un des identifiants internes [ids]. */
+    fun clickOnId(root: AccessibilityNodeInfo, ids: List<String>): Boolean {
+        for (id in ids) {
+            for (node in root.findAccessibilityNodeInfosByViewId(id)) {
+                var target: AccessibilityNodeInfo? = node
+                while (target != null && !target.isClickable) target = target.parent
+                if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+            }
+        }
+        return false
+    }
 
     /** Clique sur l'élément portant l'un des [names] (ou sur son parent cliquable). */
     fun clickOn(root: AccessibilityNodeInfo, names: List<String>): Boolean {

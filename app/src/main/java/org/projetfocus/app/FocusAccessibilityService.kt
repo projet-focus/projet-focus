@@ -184,7 +184,9 @@ class FocusAccessibilityService : AccessibilityService() {
         if (root.packageName?.toString() != pkg) return
         for (block in blocks) {
             if (!block.detect(root)) continue
-            if (!AdvancedBlocks.clickOn(root, block.escapeTo)) performGlobalAction(GLOBAL_ACTION_BACK)
+            val escaped = AdvancedBlocks.clickOnId(root, block.escapeIds) ||
+                AdvancedBlocks.clickOn(root, block.escapeTo)
+            if (!escaped) performGlobalAction(GLOBAL_ACTION_BACK)
             if (now - lastSectionToast > 5_000) {
                 lastSectionToast = now
                 Toast.makeText(this, "Bloqué par Projet Focus : ${block.title}", Toast.LENGTH_SHORT).show()
