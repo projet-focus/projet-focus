@@ -63,7 +63,7 @@ class FocusAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
 
         // Protection des verrous : on surveille les Réglages et l'écran de désinstallation.
-        if (pkg in protectedSystemPackages && RuleStore.anyLocked(this)) {
+        if (pkg in protectedSystemPackages && Locks.protectionActive(this)) {
             if (guardSystemScreen(pkg)) return
         }
 
@@ -191,7 +191,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
         performGlobalAction(GLOBAL_ACTION_BACK)
         showBlock(pkg, "Verrou actif",
-            "Tu as verrouillé au moins une règle.\nLes réglages qui permettraient de " +
+            "Tu as verrouillé au moins une règle ou un filtre.\nLes réglages qui permettraient de " +
                 "désinstaller ou de désactiver Projet Focus sont bloqués jusqu'à la fin du verrou.")
         return true
     }
@@ -282,6 +282,8 @@ class FocusAccessibilityService : AccessibilityService() {
         "Forcer l'arrêt", "Force stop",
         "Vider le stockage", "Effacer les données", "Clear storage", "Clear data",
         "Archiver", "Archive",
+        // Page VPN de Projet Focus (filtre web)
+        "Oublier le VPN", "Forget VPN", "Déconnecter", "Disconnect",
     )
 
     private fun isInSession(pkg: String): Boolean {

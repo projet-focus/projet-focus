@@ -84,7 +84,9 @@ class FilterVpnService : VpnService() {
 
     override fun onRevoke() {
         // L'utilisateur a coupé le VPN depuis les paramètres d'Android.
-        Filters.setWebFilter(this, false)
+        // Si le filtre est verrouillé, il reste « activé » et sera relancé (ouverture de l'appli,
+        // redémarrage du téléphone).
+        if (!Locks.isLocked(this, Locks.WEB_FILTER)) Filters.setWebFilter(this, false)
         stopTunnel()
         super.onRevoke()
     }

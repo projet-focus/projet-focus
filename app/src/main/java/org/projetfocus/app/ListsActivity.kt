@@ -78,6 +78,14 @@ class ListsActivity : Activity() {
             finish()
         }
 
+        // Filtre web verrouillé : on peut seulement durcir les listes.
+        if ((removedFromDeny.isNotEmpty() || addedToAllow.isNotEmpty()) &&
+            Locks.isLocked(this, Locks.WEB_FILTER)
+        ) {
+            Locks.showLockedDialog(this, Locks.WEB_FILTER, "Filtre web verrouillé")
+            return
+        }
+
         // Retirer de la liste noire ou ajouter à la liste blanche = assouplir : compte à rebours.
         if (removedFromDeny.isNotEmpty() || addedToAllow.isNotEmpty()) {
             val details = buildString {

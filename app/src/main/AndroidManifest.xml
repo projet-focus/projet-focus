@@ -6,6 +6,9 @@
     <!-- Accès à Internet : nécessaire pour que le filtre web transmette les demandes DNS. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Relancer le filtre web au redémarrage du téléphone. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Lire le temps passé dans chaque appli (l'utilisateur l'active dans les paramètres). -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
@@ -90,6 +93,14 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+        <!-- Relance du filtre web au démarrage. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -108,6 +108,7 @@ class MainActivity : Activity() {
                 on = AdvancedBlocks.isEnabled(this, block),
                 title = block.title,
                 why = block.description,
+                lockKey = Locks.blockKey(block),
                 enable = {
                     AdvancedBlocks.setEnabled(this, block, true)
                     render()
@@ -126,6 +127,7 @@ class MainActivity : Activity() {
             on = Filters.blockGameApps(this),
             title = "Bloquer les applis de jeux",
             why = "Toutes les applis classées « Jeux » sont bloquées dès leur ouverture.",
+            lockKey = Locks.GAME_APPS,
             enable = {
                 Filters.setBlockGameApps(this, true)
                 render()
@@ -142,6 +144,7 @@ class MainActivity : Activity() {
             why = "Bloque les sites adultes et les sites de jeux dans toutes les applis, " +
                 "grâce à un VPN local : rien ne quitte ton téléphone, à part les demandes " +
                 "d'adresse envoyées au service de filtrage Cloudflare for Families.",
+            lockKey = Locks.WEB_FILTER,
             enable = { enableWebFilter() },
             disable = {
                 Filters.setWebFilter(this, false)
@@ -241,20 +244,28 @@ class MainActivity : Activity() {
         on: Boolean,
         title: String,
         why: String,
+        lockKey: String,
         enable: () -> Unit,
         disable: () -> Unit,
     ): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, dp(8))
+            val locked = Locks.isLocked(this@MainActivity, lockKey)
             addView(text((if (on) "🛡️ " else "⚪ ") + title, 16f, bold = true))
             addView(text(why, 14f, alpha = 0.7f))
-            addView(Button(this@MainActivity).apply {
-                text = if (on) "Désactiver" else "Activer"
-                setOnClickListener {
-                    if (!on) {
-                        enable()   // activer : immédiat
-                    } else {
+            if (on && locked) addView(text("🔒 " + Locks.lockText(this@MainActivity, lockKey), 14f, bold = true))
+
+            val buttons = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            if (!on) {
+                buttons.addView(Button(this@MainActivity).apply {
+                    text = "Activer"
+                    setOnClickListener { enable() }   // activer : immédiat
+                })
+            } else {
+                if (!locked) buttons.addView(Button(this@MainActivity).apply {
+                    text = "Désactiver"
+                    setOnClickListener {
                         Friction.confirm(
                             activity = this@MainActivity,
                             title = "Désactiver le filtre ?",
@@ -266,12 +277,23 @@ class MainActivity : Activity() {
                             onConfirm = disable,
                         )
                     }
-                }
-            })
+                })
+                if (!Locks.isPermanent(this@MainActivity, lockKey)) buttons.addView(Button(this@MainActivity).apply {
+                    text = if (locked) "🔒 Prolonger" else "🔒 Verrouiller"
+                    setOnClickListener {
+                        Locks.showLockDialog(this@MainActivity, lockKey, title) { render() }
+                    }
+                })
+            }
+            addView(buttons)
         }
 
     /** Choix du serveur de filtrage : Cloudflare for Families ou un profil NextDNS. */
     private fun chooseFilterServer() {
+        if (Locks.isLocked(this, Locks.WEB_FILTER)) {
+            Locks.showLockedDialog(this, Locks.WEB_FILTER, "Filtre web verrouillé")
+            return
+        }
         val current = Filters.nextDnsProfile(this)
         val input = android.widget.EditText(this).apply {
             hint = "ID NextDNS (ex. abc123), vide = Cloudflare"
