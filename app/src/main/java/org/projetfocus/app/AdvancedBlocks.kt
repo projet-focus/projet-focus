@@ -107,7 +107,110 @@ object AdvancedBlocks {
             detect = { _, root -> linkedInFeed(root) || linkedInGame(root) },
             escapeTo = listOf("Jobs", "Emplois", "Offres d'emploi", "My Network", "Réseau"),
         ),
+        SectionBlock(
+            id = "youtube_no_shorts",
+            packageName = "com.google.android.youtube",
+            title = "YouTube sans Shorts",
+            description = "L'onglet Shorts et le lecteur de Shorts sont fermés. " +
+                "Les vidéos classiques restent accessibles.",
+            // Repérage du lecteur repris de Curbox (open source, GPL v3) : « reel_recycler ».
+            detect = { _, root ->
+                visibleById(root, "com.google.android.youtube:id/reel_recycler") != null ||
+                    selectedTab(root, listOf("Shorts"))
+            },
+            escapeTo = listOf("Home", "Accueil"),
+        ),
+        SectionBlock(
+            id = "youtube_long_only",
+            packageName = "com.google.android.youtube",
+            title = "YouTube : vidéos longues seulement (20 min et plus)",
+            description = "Une vidéo de moins de 20 minutes est fermée dès que sa durée " +
+                "s'affiche. Expérimental : la durée n'est lisible que quand les commandes " +
+                "du lecteur apparaissent. Active aussi « YouTube sans Shorts ».",
+            detect = { _, root ->
+                val minutes = youtubeVideoMinutes(root)
+                minutes != null && minutes < 20
+            },
+        ),
+        SectionBlock(
+            id = "telegram_channels_text_only",
+            packageName = "org.telegram.messenger",
+            title = "Telegram : chaînes sans médias",
+            description = "Dans les chaînes, photos et vidéos ne s'ouvrent plus. " +
+                "Les médias des conversations privées et des groupes restent accessibles.",
+            detect = { _, root -> telegramMediaOpen(root) && telegramInChannel },
+        ),
+        SectionBlock(
+            id = "telegram_text_only",
+            packageName = "org.telegram.messenger",
+            title = "Telegram : texte seul",
+            description = "Photos et vidéos ne s'ouvrent plus nulle part, et les menus " +
+                "d'enregistrement dans la galerie sont fermés. Les messages restent lisibles.",
+            // Repérage repris du script Curbox « texte seul » de Corentin.
+            detect = { _, root -> telegramMediaOpen(root) || telegramSaveMenu(root) },
+        ),
     )
+
+    // --- YouTube ---
+
+    private val durationPair = Regex("""(\d{1,2}(?::\d{2}){1,2})\s*/\s*(\d{1,2}(?::\d{2}){1,2})""")
+
+    /**
+     * Durée totale de la vidéo en cours, en minutes, ou null si elle n'est pas lisible.
+     * Sources : le compteur « 0:12 / 5:30 » du lecteur, ou l'élément « time_bar_total_time ».
+     */
+    private fun youtubeVideoMinutes(root: AccessibilityNodeInfo): Int? {
+        root.findAccessibilityNodeInfosByViewId("com.google.android.youtube:id/time_bar_total_time")
+            .firstNotNullOfOrNull { it.text?.toString()?.let(::toMinutes) }
+            ?.let { return it }
+        val text = subtreeText(root, 1500)
+        val match = durationPair.find(text) ?: return null
+        return toMinutes(match.groupValues[2])
+    }
+
+    /** « 1:02:03 » → 62 ; « 5:30 » → 5. */
+    private fun toMinutes(value: String): Int? {
+        val parts = value.trim().split(':').map { it.toIntOrNull() ?: return null }
+        return when (parts.size) {
+            2 -> parts[0]
+            3 -> parts[0] * 60 + parts[1]
+            else -> null
+        }
+    }
+
+    // --- Telegram ---
+
+    /** Dernier type de conversation vu : true si c'était une chaîne. */
+    @Volatile private var telegramInChannel = false
+
+    /**
+     * Visionneuse photo/vidéo plein écran ouverte ? (repérage du script Curbox de Corentin)
+     * Met aussi à jour [telegramInChannel] quand une conversation est affichée.
+     */
+    private fun telegramMediaOpen(root: AccessibilityNodeInfo): Boolean {
+        val viewer = hasExact(root, listOf("Photo editor", "Éditeur de photos", "Switch to fullscreen", "Plein écran")) ||
+            (hasExact(root, listOf("Forward", "Transférer")) &&
+                hasExact(root, listOf("Go back", "Retour")) &&
+                hasExact(root, listOf("More options", "Plus d'options")) &&
+                !hasExact(root, listOf("Reply", "Répondre")))
+        if (!viewer) {
+            // En-tête d'une chaîne : « 1 234 subscribers » / « 1 234 abonnés ».
+            val screen = screenBounds(root)
+            telegramInChannel = listOf("subscribers", "abonnés", "subscriber", "abonné").any { word ->
+                root.findAccessibilityNodeInfosByText(word).any {
+                    it.isVisibleToUser && Rect().also { r -> it.getBoundsInScreen(r) }.top < screen.height() * 0.2
+                }
+            }
+        }
+        return viewer
+    }
+
+    /** Menu proposant d'enregistrer un média dans la galerie ou les téléchargements. */
+    private fun telegramSaveMenu(root: AccessibilityNodeInfo): Boolean =
+        hasExact(root, listOf(
+            "Save to Gallery", "Save to Downloads",
+            "Enregistrer dans la galerie", "Enregistrer dans les téléchargements",
+        ))
 
     /** Fil LinkedIn : premier onglet (Accueil) sélectionné, ou onglet Vidéo sélectionné. */
     private fun linkedInFeed(root: AccessibilityNodeInfo): Boolean {
