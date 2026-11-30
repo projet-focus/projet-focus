@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Le service écoute les changements d'appli à l'écran.
+<!-- flagReportViewIds : nécessaire pour repérer les éléments par leur identifiant interne
+     (ex. le lecteur Spotlight de Snapchat, l'onglet messagerie d'Instagram).
+     Le service écoute les changements d'appli à l'écran.
      Il lit le texte de l'écran UNIQUEMENT dans les Réglages et l'écran de désinstallation,
      et seulement quand une règle est verrouillée (niveaux 4 et 5), pour empêcher
      de désinstaller ou de désactiver Projet Focus. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_description"
     android:notificationTimeout="100" />
