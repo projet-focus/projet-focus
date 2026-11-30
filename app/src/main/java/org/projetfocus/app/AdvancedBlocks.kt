@@ -297,31 +297,32 @@ object AdvancedBlocks {
      * seule. Les rectangles sont coupés pour ne pas recouvrir l'en-tête ni la barre du bas.
      * Renvoie une liste vide si on n'est pas dans une conversation à filtrer.
      */
-    fun telegramMediaRects(root: AccessibilityNodeInfo, channelsOnly: Boolean): List<Rect> {
+    fun telegramMediaRects(context: Context, root: AccessibilityNodeInfo, channelsOnly: Boolean): List<Rect> {
         val pkg = root.packageName?.toString() ?: return emptyList()
         if (!pkg.startsWith("org.telegram.messenger")) return emptyList()
         if (channelsOnly && !telegramInChannel) return emptyList()
 
         val screen = screenBounds(root)
-        var top = screen.top
-        var bottom = screen.bottom
+        // On ne recouvre jamais la barre d'état d'Android (heure, batterie).
+        val statusId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBar = if (statusId > 0) context.resources.getDimensionPixelSize(statusId) else 0
+        val topBand = screen.top + screen.height() * 0.15
+        val bottomBand = screen.bottom - screen.height() * 0.13
+
         val mediaLabels = listOf("Download", "Cancel download", "Play", "Pause", "Télécharger",
             "Annuler le téléchargement", "Lire")
-        val barLabels = listOf("Search", "Mute", "Unmute", "Gift", "Message", "Attach media",
-            "Emoji, stickers, and GIFs", "Rechercher", "Désactiver le son", "Activer le son")
-        val found = mutableListOf<Rect>()
+        val media = mutableListOf<Rect>()
+        // Boutons flottants de Telegram (en-tête, barre de saisie) : ils restent visibles et
+        // utilisables, le cache est découpé autour d'eux.
+        val buttons = mutableListOf<Rect>()
         var count = 0
 
         fun walk(n: AccessibilityNodeInfo?, depth: Int) {
             if (n == null || count >= 3000 || depth > 50) return
             count++
             val r = Rect().also { n.getBoundsInScreen(it) }
-            val desc = n.contentDescription?.toString()
-            if (desc == "Go back" || desc == "Retour") top = maxOf(top, r.bottom)
-            if (desc != null && barLabels.any { desc.startsWith(it) } && r.top > screen.height() / 2) {
-                bottom = minOf(bottom, r.top)
-            }
             val text = n.text?.toString().orEmpty()
+
             // Les messages vocaux ont aussi un bouton « Play » : on les laisse visibles.
             val isVoice = listOf("Voice message", "Message vocal", "Audio").any { text.startsWith(it) } ||
                 Regex(", \\d{1,2}:\\d{2}, ").containsMatchIn(text)
@@ -330,17 +331,30 @@ object AdvancedBlocks {
                     mediaLabels.any { it.equals(a.label?.toString(), ignoreCase = true) }
             } || Regex("^(Photo|Video|GIF|Album|Vidéo)\\b").containsMatchIn(text))
             if (isMedia && n.isVisibleToUser) {
-                found += r
+                media += r
                 return
             }
+
+            val isButton = (n.isClickable || n.className?.toString()?.endsWith("EditText") == true) &&
+                n.isVisibleToUser && r.width() < screen.width() * 0.98 &&
+                (r.bottom <= topBand || r.top >= bottomBand)
+            if (isButton) buttons += r
+
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
         walk(root, 0)
 
-        return found.mapNotNull { r ->
-            val clipped = Rect(r.left, maxOf(r.top, top), r.right, minOf(r.bottom, bottom))
-            clipped.takeIf { it.height() > 20 && it.width() > 20 }
+        val result = mutableListOf<Rect>()
+        for (m in media) {
+            val clipped = Rect(m.left, maxOf(m.top, screen.top + statusBar), m.right, minOf(m.bottom, screen.bottom))
+            if (clipped.height() <= 20 || clipped.width() <= 20) continue
+            val region = android.graphics.Region(clipped)
+            for (b in buttons) region.op(b, android.graphics.Region.Op.DIFFERENCE)
+            val it = android.graphics.RegionIterator(region)
+            val piece = Rect()
+            while (it.next(piece)) if (piece.height() > 4 && piece.width() > 4) result += Rect(piece)
         }
+        return result
     }
 
     /** Menu proposant d'enregistrer un média dans la galerie ou les téléchargements. */
