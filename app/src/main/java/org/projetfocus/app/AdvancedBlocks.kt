@@ -26,6 +26,8 @@ data class SectionBlock(
     val escapeTo: List<String> = emptyList(),
     /** Identifiants internes de l'élément sur lequel cliquer (essayés en premier). */
     val escapeIds: List<String> = emptyList(),
+    /** Autres versions de la même appli (ex. Telegram téléchargé sur telegram.org). */
+    val extraPackages: List<String> = emptyList(),
 )
 
 object AdvancedBlocks {
@@ -135,6 +137,7 @@ object AdvancedBlocks {
         SectionBlock(
             id = "telegram_channels_text_only",
             packageName = "org.telegram.messenger",
+            extraPackages = listOf("org.telegram.messenger.web", "org.telegram.messenger.beta"),
             title = "Telegram : chaînes sans médias",
             description = "Dans les chaînes, photos et vidéos ne s'ouvrent plus. " +
                 "Les médias des conversations privées et des groupes restent accessibles.",
@@ -143,6 +146,7 @@ object AdvancedBlocks {
         SectionBlock(
             id = "telegram_text_only",
             packageName = "org.telegram.messenger",
+            extraPackages = listOf("org.telegram.messenger.web", "org.telegram.messenger.beta"),
             title = "Telegram : texte seul",
             description = "Photos et vidéos ne s'ouvrent plus nulle part, et les menus " +
                 "d'enregistrement dans la galerie sont fermés. Les messages restent lisibles.",
@@ -184,22 +188,43 @@ object AdvancedBlocks {
     @Volatile private var telegramInChannel = false
 
     /**
+     * Textes et descriptions visibles à l'écran, avec leur position verticale.
+     * Telegram dessine lui-même son interface : la recherche rapide d'Android ne trouve pas
+     * toujours ses descriptions, il faut parcourir tout l'écran (comme le fait Curbox).
+     */
+    private fun visibleLabels(root: AccessibilityNodeInfo): List<Pair<String, Int>> {
+        val out = mutableListOf<Pair<String, Int>>()
+        var count = 0
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || count >= 3000 || depth > 50) return
+            count++
+            if (n.isVisibleToUser) {
+                val top = Rect().also { n.getBoundsInScreen(it) }.top
+                n.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out += it to top }
+                n.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out += it to top }
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        return out
+    }
+
+    /**
      * Visionneuse photo/vidéo plein écran ouverte ? (repérage du script Curbox de Corentin)
      * Met aussi à jour [telegramInChannel] quand une conversation est affichée.
      */
     private fun telegramMediaOpen(root: AccessibilityNodeInfo): Boolean {
-        val viewer = hasExact(root, listOf("Photo editor", "Éditeur de photos", "Switch to fullscreen", "Plein écran")) ||
-            (hasExact(root, listOf("Forward", "Transférer")) &&
-                hasExact(root, listOf("Go back", "Retour")) &&
-                hasExact(root, listOf("More options", "Plus d'options")) &&
-                !hasExact(root, listOf("Reply", "Répondre")))
+        val labels = visibleLabels(root)
+        fun has(vararg names: String) = labels.any { (l, _) -> names.any { l.equals(it, ignoreCase = true) } }
+
+        val viewer = has("Photo editor", "Éditeur de photos", "Switch to fullscreen", "Plein écran") ||
+            (has("Forward", "Transférer") && has("Go back", "Retour") &&
+                has("More options", "Plus d'options") && !has("Reply", "Répondre"))
         if (!viewer) {
             // En-tête d'une chaîne : « 1 234 subscribers » / « 1 234 abonnés ».
-            val screen = screenBounds(root)
-            telegramInChannel = listOf("subscribers", "abonnés", "subscriber", "abonné").any { word ->
-                root.findAccessibilityNodeInfosByText(word).any {
-                    it.isVisibleToUser && Rect().also { r -> it.getBoundsInScreen(r) }.top < screen.height() * 0.2
-                }
+            val headerLimit = screenBounds(root).height() * 0.2
+            telegramInChannel = labels.any { (l, top) ->
+                top < headerLimit && listOf("subscriber", "abonné").any { l.contains(it, ignoreCase = true) }
             }
         }
         return viewer
@@ -207,10 +232,12 @@ object AdvancedBlocks {
 
     /** Menu proposant d'enregistrer un média dans la galerie ou les téléchargements. */
     private fun telegramSaveMenu(root: AccessibilityNodeInfo): Boolean =
-        hasExact(root, listOf(
-            "Save to Gallery", "Save to Downloads",
-            "Enregistrer dans la galerie", "Enregistrer dans les téléchargements",
-        ))
+        visibleLabels(root).any { (l, _) ->
+            listOf(
+                "Save to Gallery", "Save to Downloads",
+                "Enregistrer dans la galerie", "Enregistrer dans les téléchargements",
+            ).any { l.equals(it, ignoreCase = true) }
+        }
 
     /** Fil LinkedIn : premier onglet (Accueil) sélectionné, ou onglet Vidéo sélectionné. */
     private fun linkedInFeed(root: AccessibilityNodeInfo): Boolean {
@@ -273,7 +300,9 @@ object AdvancedBlocks {
             .putBoolean(block.id, on).apply()
 
     fun enabledFor(context: Context, packageName: String): List<SectionBlock> =
-        all.filter { it.packageName == packageName && isEnabled(context, it) }
+        all.filter {
+            (it.packageName == packageName || packageName in it.extraPackages) && isEnabled(context, it)
+        }
 
     // --- Outils de repérage à l'écran ---
 
