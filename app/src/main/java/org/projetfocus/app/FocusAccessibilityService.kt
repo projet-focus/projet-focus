@@ -260,11 +260,15 @@ class FocusAccessibilityService : AccessibilityService() {
     fun scheduleCapture(delayMs: Long) {
         handler.postDelayed({
             val root = rootInActiveWindow
-            if (root == null) {
+            val all = windows
+            if (root == null && all.isEmpty()) {
                 Toast.makeText(this, "Capture impossible : écran illisible.", Toast.LENGTH_LONG).show()
             } else {
-                ScreenInspector.save(this, root)
-                Toast.makeText(this, "📸 Capture enregistrée (${root.packageName})", Toast.LENGTH_LONG).show()
+                ScreenInspector.saveAll(this, all, root)
+                Toast.makeText(
+                    this, "📸 Capture enregistrée (${all.size} fenêtres, ${root?.packageName})",
+                    Toast.LENGTH_LONG,
+                ).show()
             }
         }, delayMs)
     }
