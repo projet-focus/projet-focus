@@ -141,19 +141,28 @@ object AdvancedBlocks {
             packageName = "org.telegram.messenger",
             extraPackages = listOf("org.telegram.messenger.web", "org.telegram.messenger.beta"),
             title = "Telegram : chaînes sans médias",
-            description = "Dans les chaînes, photos et vidéos ne s'ouvrent plus. " +
-                "Les médias des conversations privées et des groupes restent accessibles.",
-            detect = { context, root -> telegramMediaOpen(context, root) && telegramInChannel },
+            description = "Dans les chaînes, photos et vidéos ne s'ouvrent plus et ne se " +
+                "téléchargent plus. Les médias des conversations privées et des groupes restent " +
+                "accessibles. Conseil : coupe aussi le téléchargement automatique dans Telegram.",
+            detect = { context, root ->
+                val viewer = telegramMediaOpen(context, root)
+                if (telegramInChannel) cancelTelegramDownloads(root)
+                viewer && telegramInChannel
+            },
         ),
         SectionBlock(
             id = "telegram_text_only",
             packageName = "org.telegram.messenger",
             extraPackages = listOf("org.telegram.messenger.web", "org.telegram.messenger.beta"),
             title = "Telegram : texte seul",
-            description = "Photos et vidéos ne s'ouvrent plus nulle part, et les menus " +
-                "d'enregistrement dans la galerie sont fermés. Les messages restent lisibles.",
+            description = "Photos et vidéos ne s'ouvrent et ne se téléchargent plus nulle part, " +
+                "et les menus d'enregistrement sont fermés. Les messages restent lisibles. " +
+                "Conseil : coupe aussi le téléchargement automatique dans Telegram.",
             // Repérage repris du script Curbox « texte seul » de Corentin.
-            detect = { context, root -> telegramMediaOpen(context, root) || telegramSaveMenu(root) },
+            detect = { context, root ->
+                cancelTelegramDownloads(root)
+                telegramMediaOpen(context, root) || telegramSaveMenu(root)
+            },
         ),
     )
 
@@ -250,6 +259,33 @@ object AdvancedBlocks {
             r.width() >= screen.width() * 0.9 && r.height() >= screen.height() * 0.8
         }
         return fullScreen >= 2
+    }
+
+    /**
+     * Annule tout téléchargement de média en cours dans la conversation affichée.
+     *
+     * D'après le code source de Telegram (ChatMessageAccessibilityNodeProvider), chaque message
+     * média annonce l'action de son bouton central : « Download » avant téléchargement,
+     * « Cancel download » pendant. Déclencher cette action « Cancel download » annule le
+     * téléchargement : la photo reste floue, quelle que soit sa position dans le message.
+     */
+    private fun cancelTelegramDownloads(root: AccessibilityNodeInfo) {
+        val cancelLabels = listOf("Cancel download", "Annuler le téléchargement")
+        var count = 0
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || count >= 3000 || depth > 50) return
+            count++
+            val cancel = n.actionList.any { action ->
+                action.id == AccessibilityNodeInfo.ACTION_CLICK &&
+                    cancelLabels.any { it.equals(action.label?.toString(), ignoreCase = true) }
+            }
+            if (cancel) {
+                n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                return
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
     }
 
     /** Menu proposant d'enregistrer un média dans la galerie ou les téléchargements. */
