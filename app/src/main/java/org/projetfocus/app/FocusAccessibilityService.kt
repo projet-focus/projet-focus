@@ -54,6 +54,7 @@ class FocusAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         handler.postDelayed(periodicCheck, CHECK_INTERVAL_MS)
+        handler.postDelayed(sectionPoll, 1_000)
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
 
@@ -204,7 +205,20 @@ class FocusAccessibilityService : AccessibilityService() {
     /** Si une section bloquée est à l'écran, on en sort (ex. clic sur l'onglet Discussions). */
     private fun checkSections(pkg: String, blocks: List<SectionBlock>) {
         val now = now()
-        if (now - lastSectionCheck < 400) return
+        if (now - lastSectionCheck < 400) {
+            // Limite de fréquence atteinte : on programme quand même une vérification juste après,
+            // pour que l'écran final ne passe jamais à travers.
+            if (!sectionRecheckPending) {
+                sectionRecheckPending = true
+                handler.postDelayed({
+                    sectionRecheckPending = false
+                    val current = rootInActiveWindow?.packageName?.toString() ?: return@postDelayed
+                    val list = AdvancedBlocks.enabledFor(this, current)
+                    if (list.isNotEmpty()) checkSections(current, list)
+                }, 420)
+            }
+            return
+        }
         lastSectionCheck = now
 
         val root = rootInActiveWindow ?: return
@@ -223,6 +237,23 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private var lastSectionCheck = 0L
+    private var sectionRecheckPending = false
+
+    /**
+     * Tant qu'une appli avec un blocage avancé est à l'écran, on revérifie chaque seconde :
+     * certaines applis (ex. Snapchat) ne signalent pas tous leurs changements d'écran,
+     * notamment quand on fait défiler des vidéos ou qu'on retouche un onglet déjà ouvert.
+     */
+    private val sectionPoll = object : Runnable {
+        override fun run() {
+            val pkg = rootInActiveWindow?.packageName?.toString()
+            if (pkg != null) {
+                val list = AdvancedBlocks.enabledFor(this@FocusAccessibilityService, pkg)
+                if (list.isNotEmpty()) checkSections(pkg, list)
+            }
+            handler.postDelayed(this, 1_000)
+        }
+    }
     private var lastSectionToast = 0L
 
     /** Outil de capture : enregistre la structure de l'écran affiché dans [delayMs] ms. */
@@ -287,6 +318,7 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         if (instance === this) instance = null
         handler.removeCallbacks(periodicCheck)
+        handler.removeCallbacks(sectionPoll)
         runCatching { unregisterReceiver(screenOffReceiver) }
         super.onDestroy()
     }
