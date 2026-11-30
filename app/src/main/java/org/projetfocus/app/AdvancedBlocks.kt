@@ -1,8 +1,10 @@
 package org.projetfocus.app
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 
 /**
  * Fonctions avancées : bloquer une SECTION d'une appli (un onglet, un fil…)
@@ -141,7 +143,7 @@ object AdvancedBlocks {
             title = "Telegram : chaînes sans médias",
             description = "Dans les chaînes, photos et vidéos ne s'ouvrent plus. " +
                 "Les médias des conversations privées et des groupes restent accessibles.",
-            detect = { _, root -> telegramMediaOpen(root) && telegramInChannel },
+            detect = { context, root -> telegramMediaOpen(context, root) && telegramInChannel },
         ),
         SectionBlock(
             id = "telegram_text_only",
@@ -151,7 +153,7 @@ object AdvancedBlocks {
             description = "Photos et vidéos ne s'ouvrent plus nulle part, et les menus " +
                 "d'enregistrement dans la galerie sont fermés. Les messages restent lisibles.",
             // Repérage repris du script Curbox « texte seul » de Corentin.
-            detect = { _, root -> telegramMediaOpen(root) || telegramSaveMenu(root) },
+            detect = { context, root -> telegramMediaOpen(context, root) || telegramSaveMenu(root) },
         ),
     )
 
@@ -213,11 +215,12 @@ object AdvancedBlocks {
      * Visionneuse photo/vidéo plein écran ouverte ? (repérage du script Curbox de Corentin)
      * Met aussi à jour [telegramInChannel] quand une conversation est affichée.
      */
-    private fun telegramMediaOpen(root: AccessibilityNodeInfo): Boolean {
+    private fun telegramMediaOpen(context: Context, root: AccessibilityNodeInfo): Boolean {
         val labels = visibleLabels(root)
         fun has(vararg names: String) = labels.any { (l, _) -> names.any { l.equals(it, ignoreCase = true) } }
 
-        val viewer = has("Photo editor", "Éditeur de photos", "Switch to fullscreen", "Plein écran") ||
+        val viewer = telegramOverlayWindow(context) ||
+            has("Photo editor", "Éditeur de photos", "Switch to fullscreen", "Plein écran") ||
             (has("Forward", "Transférer") && has("Go back", "Retour") &&
                 has("More options", "Plus d'options") && !has("Reply", "Répondre"))
         if (!viewer) {
@@ -230,11 +233,30 @@ object AdvancedBlocks {
         return viewer
     }
 
+    /**
+     * La visionneuse photo/vidéo (et celle des stories) de Telegram s'ouvre dans une fenêtre
+     * séparée, plein écran, posée par-dessus la fenêtre principale (code source de Telegram :
+     * PhotoViewer, fenêtre de type LAST_APPLICATION_WINDOW). Deux fenêtres Telegram plein écran
+     * en même temps = une visionneuse est ouverte. Les menus, eux, sont de petites fenêtres.
+     */
+    private fun telegramOverlayWindow(context: Context): Boolean {
+        val service = context as? AccessibilityService ?: return false
+        val fullScreen = service.windows.count { w ->
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@count false
+            val pkg = w.root?.packageName?.toString() ?: return@count false
+            if (!pkg.startsWith("org.telegram.messenger")) return@count false
+            val screen = screenBounds(w.root ?: return@count false)
+            val r = Rect().also { w.getBoundsInScreen(it) }
+            r.width() >= screen.width() * 0.9 && r.height() >= screen.height() * 0.8
+        }
+        return fullScreen >= 2
+    }
+
     /** Menu proposant d'enregistrer un média dans la galerie ou les téléchargements. */
     private fun telegramSaveMenu(root: AccessibilityNodeInfo): Boolean =
         visibleLabels(root).any { (l, _) ->
             listOf(
-                "Save to Gallery", "Save to Downloads",
+                "Save to gallery", "Save to downloads",
                 "Enregistrer dans la galerie", "Enregistrer dans les téléchargements",
             ).any { l.equals(it, ignoreCase = true) }
         }
