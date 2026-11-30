@@ -97,7 +97,66 @@ object AdvancedBlocks {
             escapeIds = listOf("com.snapchat.android:id/ngs_chat_icon_container"),
             escapeTo = listOf("Chat"),
         ),
+        SectionBlock(
+            id = "linkedin_useful_only",
+            packageName = "com.linkedin.android",
+            title = "LinkedIn : utile seulement",
+            description = "Fil d'accueil, onglet Vidéo et jeux bloqués : renvoi vers les offres " +
+                "d'emploi. Réseau, messages, notifications et profils restent accessibles.",
+            // Repérage repris des scripts Curbox de Corentin.
+            detect = { _, root -> linkedInFeed(root) || linkedInGame(root) },
+            escapeTo = listOf("Jobs", "Emplois", "Offres d'emploi", "My Network", "Réseau"),
+        ),
     )
+
+    /** Fil LinkedIn : premier onglet (Accueil) sélectionné, ou onglet Vidéo sélectionné. */
+    private fun linkedInFeed(root: AccessibilityNodeInfo): Boolean {
+        val screen = screenBounds(root)
+        val homeIconSelected = root.findAccessibilityNodeInfosByViewId(
+            "com.linkedin.android:id/slim_notification_badge_icon"
+        ).any { node ->
+            node.isSelected && node.isVisibleToUser &&
+                Rect().also { node.getBoundsInScreen(it) }.left < screen.width() / 5
+        }
+        return homeIconSelected ||
+            selectedTab(root, listOf("Home", "Accueil", "Video", "Vidéo", "Vidéos"))
+    }
+
+    /** Jeu LinkedIn ouvert (Queens, Tango, Zip…) : page web avec ses boutons de jeu. */
+    private fun linkedInGame(root: AccessibilityNodeInfo): Boolean {
+        val web = findByClass(root, "android.webkit.WebView") ?: return false
+        if (!web.isVisibleToUser) return false
+        val text = subtreeText(web, 2000)
+        return text.contains("linkedin", ignoreCase = true) &&
+            listOf("Settings", "Tutorial", "Hint", "Reset", "Paramètres", "Tutoriel", "Indice", "Réinitialiser")
+                .any { text.contains(it, ignoreCase = true) }
+    }
+
+    /** Premier élément de la classe [className] dans l'arbre de l'écran. */
+    fun findByClass(root: AccessibilityNodeInfo, className: String, depth: Int = 0): AccessibilityNodeInfo? {
+        if (depth > 40) return null
+        if (root.className?.toString() == className) return root
+        for (i in 0 until root.childCount) {
+            val found = root.getChild(i)?.let { findByClass(it, className, depth + 1) }
+            if (found != null) return found
+        }
+        return null
+    }
+
+    /** Tous les textes et descriptions sous [node], limités à [maxNodes] éléments. */
+    fun subtreeText(node: AccessibilityNodeInfo, maxNodes: Int): String {
+        val out = StringBuilder()
+        var count = 0
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || count >= maxNodes || depth > 40) return
+            count++
+            n.text?.let { out.append(it).append(' ') }
+            n.contentDescription?.let { out.append(it).append(' ') }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(node, 0)
+        return out.toString()
+    }
 
     // --- Réglages (activé / désactivé) ---
 
