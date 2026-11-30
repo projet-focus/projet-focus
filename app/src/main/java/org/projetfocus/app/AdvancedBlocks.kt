@@ -297,7 +297,31 @@ object AdvancedBlocks {
      * seule. Les rectangles sont coupés pour ne pas recouvrir l'en-tête ni la barre du bas.
      * Renvoie une liste vide si on n'est pas dans une conversation à filtrer.
      */
-    fun telegramMediaRects(context: Context, root: AccessibilityNodeInfo, channelsOnly: Boolean): List<Rect> {
+    /**
+     * Morceau de cache : [rect] à recouvrir ; sur le plus grand morceau de chaque message,
+     * [text] est le texte du message (légende), à afficher à partir de [textTop]
+     * (position à l'écran du haut du message, pour que le texte défile avec lui).
+     */
+    data class MediaPiece(val rect: Rect, val text: String?, val textTop: Int)
+
+    /**
+     * Texte lisible d'un message Telegram, sans les mentions techniques
+     * (« Photo », réactions, nombre de vues, heure de réception…).
+     */
+    private fun cleanTelegramText(raw: String): String =
+        raw.lines()
+            .map { it.trim() }
+            .filter { line ->
+                line.isNotEmpty() &&
+                    !Regex("^(Photo|Video|GIF|Album|Vidéo|Reactions|Réactions|Received at|Sent at|Reçu|Envoyé)\\b").containsMatchIn(line) &&
+                    !Regex("^[\\d.,KkMm ]+ (views?|vues?)$").matches(line) &&
+                    !Regex("^\\d+ (comments?|commentaires?|replies|réponses)$").matches(line)
+            }
+            .joinToString("\n")
+            .replace(Regex("Reactions?: .*$", RegexOption.MULTILINE), "")
+            .trim()
+
+    fun telegramMediaRects(context: Context, root: AccessibilityNodeInfo, channelsOnly: Boolean): List<MediaPiece> {
         val pkg = root.packageName?.toString() ?: return emptyList()
         if (!pkg.startsWith("org.telegram.messenger")) return emptyList()
         if (channelsOnly && !telegramInChannel) return emptyList()
@@ -311,7 +335,7 @@ object AdvancedBlocks {
 
         val mediaLabels = listOf("Download", "Cancel download", "Play", "Pause", "Télécharger",
             "Annuler le téléchargement", "Lire")
-        val media = mutableListOf<Rect>()
+        val media = mutableListOf<Pair<Rect, String>>()
         // Boutons flottants de Telegram (en-tête, barre de saisie) : ils restent visibles et
         // utilisables, le cache est découpé autour d'eux.
         val buttons = mutableListOf<Rect>()
@@ -331,7 +355,7 @@ object AdvancedBlocks {
                     mediaLabels.any { it.equals(a.label?.toString(), ignoreCase = true) }
             } || Regex("^(Photo|Video|GIF|Album|Vidéo)\\b").containsMatchIn(text))
             if (isMedia && n.isVisibleToUser) {
-                media += r
+                media += r to cleanTelegramText(text)
                 return
             }
 
@@ -344,15 +368,20 @@ object AdvancedBlocks {
         }
         walk(root, 0)
 
-        val result = mutableListOf<Rect>()
-        for (m in media) {
+        val result = mutableListOf<MediaPiece>()
+        for ((m, text) in media) {
             val clipped = Rect(m.left, maxOf(m.top, screen.top + statusBar), m.right, minOf(m.bottom, screen.bottom))
             if (clipped.height() <= 20 || clipped.width() <= 20) continue
             val region = android.graphics.Region(clipped)
             for (b in buttons) region.op(b, android.graphics.Region.Op.DIFFERENCE)
-            val it = android.graphics.RegionIterator(region)
+            val iterator = android.graphics.RegionIterator(region)
+            val pieces = mutableListOf<Rect>()
             val piece = Rect()
-            while (it.next(piece)) if (piece.height() > 4 && piece.width() > 4) result += Rect(piece)
+            while (iterator.next(piece)) if (piece.height() > 4 && piece.width() > 4) pieces += Rect(piece)
+            val largest = pieces.maxByOrNull { it.width() * it.height() }
+            for (p in pieces) {
+                result += MediaPiece(p, if (p === largest && text.isNotBlank()) text else null, m.top)
+            }
         }
         return result
     }

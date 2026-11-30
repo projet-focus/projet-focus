@@ -281,11 +281,10 @@ class FocusAccessibilityService : AccessibilityService() {
             manager.clear()
             return
         }
-        val rects = AdvancedBlocks.telegramMediaRects(this, root, channelsOnly = !textOnly)
+        val pieces = AdvancedBlocks.telegramMediaRects(this, root, channelsOnly = !textOnly)
         manager.showOnly(
-            rects.mapIndexed { i, r -> "tg-$i" to r }.toMap(),
+            pieces.mapIndexed { i, p -> "tg-$i" to OverlayManager.Item(p.rect, p.text, p.textTop) }.toMap(),
             blockTouch = true,
-            label = "",
         )
     }
 
