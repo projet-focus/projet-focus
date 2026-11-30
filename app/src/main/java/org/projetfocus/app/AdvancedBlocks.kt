@@ -1,6 +1,7 @@
 package org.projetfocus.app
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
@@ -20,7 +21,7 @@ data class SectionBlock(
     val title: String,
     val description: String,
     /** Renvoie true si la section indésirable est affichée. */
-    val detect: (AccessibilityNodeInfo) -> Boolean,
+    val detect: (Context, AccessibilityNodeInfo) -> Boolean,
     /** Textes (ou descriptions) de l'élément sur lequel cliquer pour sortir de la section. */
     val escapeTo: List<String> = emptyList(),
     /** Identifiants internes de l'élément sur lequel cliquer (essayés en premier). */
@@ -36,7 +37,7 @@ object AdvancedBlocks {
             title = "WhatsApp sans l'onglet Actus",
             description = "Statuts, chaînes et canaux de diffusion inaccessibles. " +
                 "Discussions, communautés et appels restent utilisables.",
-            detect = { root -> selectedTab(root, listOf("Actus", "Updates")) },
+            detect = { _, root -> selectedTab(root, listOf("Actus", "Updates")) },
             escapeTo = listOf("Discussions", "Chats"),
         ),
         SectionBlock(
@@ -46,7 +47,7 @@ object AdvancedBlocks {
             description = "Accueil, Explorer et Reels renvoient vers la messagerie. " +
                 "Messages, profils (s'abonner, se désabonner) et reels reçus en message " +
                 "restent accessibles.",
-            detect = { root ->
+            detect = { _, root ->
                 selectedTab(root, listOf(
                     "Home", "Accueil",
                     "Search and explore", "Rechercher et explorer", "Search", "Rechercher",
@@ -60,16 +61,17 @@ object AdvancedBlocks {
             id = "tiktok_inbox_only",
             packageName = "com.zhiliaoapp.musically",
             title = "TikTok : messagerie seulement",
-            description = "Le fil (Pour toi, Abonnements, Amis) renvoie vers la boîte de " +
-                "réception. Messages et profil restent accessibles.",
-            // Repérage repris du script Curbox de Corentin : fil = « Home » ou « Friends »
-            // sélectionné, ou « For You » affiché, avec la barre du bas visible.
-            detect = { root ->
-                val navVisible = hasExact(root, listOf("Inbox", "Boîte de réception"))
-                navVisible && (
-                    selectedTab(root, listOf("Home", "Accueil", "Friends", "Amis")) ||
-                        hasExact(root, listOf("For You", "Pour toi"))
-                    )
+            description = "Le lecteur de vidéos plein écran (le fil) est fermé et renvoie vers " +
+                "la boîte de réception. Messages et profil restent accessibles.",
+            // Repérage repris de Curbox (open source, GPL v3) : lecteur vidéo plein écran.
+            detect = { _, root ->
+                val screen = screenBounds(root)
+                val viewer = visibleById(root, "com.zhiliaoapp.musically:id/view_pager_layout_wrapper")
+                val video = root.findAccessibilityNodeInfosByViewId(
+                    "com.zhiliaoapp.musically:id/long_press_layout"
+                ).isNotEmpty()
+                viewer != null && video &&
+                    viewer.width() >= screen.width() * 0.9 && viewer.height() >= screen.height() * 0.75
             },
             escapeTo = listOf("Inbox", "Boîte de réception"),
         ),
@@ -79,12 +81,18 @@ object AdvancedBlocks {
             title = "Snapchat : caméra et chat seulement",
             description = "Spotlight et Stories renvoient vers le chat. " +
                 "Caméra, messages et appels restent accessibles.",
-            detect = { root ->
-                selectedTab(root, listOf("Spotlight", "Stories")) ||
-                    selectedById(root, listOf(
-                        "com.snapchat.android:id/ngs_spotlight_icon_container",
-                        "com.snapchat.android:id/ngs_community_icon_container",
-                    ))
+            // Repérage repris de Curbox (open source, GPL v3) :
+            // - Spotlight : son lecteur « spotlight_container » est affiché ;
+            // - Stories : le titre de l'onglet, lu dans les textes de l'appli Snapchat elle-même
+            //   (donc dans la langue du téléphone).
+            detect = { context, root ->
+                val spotlight = visibleById(root, "com.snapchat.android:id/spotlight_container") != null
+                val storiesTitle = appString(context, "com.snapchat.android", "plus_default_tab_stories_title")
+                val stories = storiesTitle != null && root.findAccessibilityNodeInfosByText(storiesTitle).any {
+                    it.text?.toString() == storiesTitle && it.isVisibleToUser &&
+                        Rect().also { r -> it.getBoundsInScreen(r) }.top < screenBounds(root).height() * 0.2
+                }
+                spotlight || stories
             },
             escapeIds = listOf("com.snapchat.android:id/ngs_chat_icon_container"),
             escapeTo = listOf("Chat"),
@@ -112,6 +120,39 @@ object AdvancedBlocks {
         names.any { name ->
             root.findAccessibilityNodeInfosByText(name).any { node ->
                 node.matches(name) && (node.isSelected || node.parent?.isSelected == true)
+            }
+        }
+
+    /** Rectangle de l'écran (celui de la fenêtre affichée). */
+    fun screenBounds(root: AccessibilityNodeInfo): Rect = Rect().also { root.getBoundsInScreen(it) }
+
+    /** Rectangle de l'élément portant l'identifiant [id], s'il est réellement visible à l'écran. */
+    fun visibleById(root: AccessibilityNodeInfo, id: String): Rect? {
+        val screen = screenBounds(root)
+        for (node in root.findAccessibilityNodeInfosByViewId(id)) {
+            if (!node.isVisibleToUser) continue
+            val r = Rect().also { node.getBoundsInScreen(it) }
+            if (r.right > screen.left && r.left < screen.right && r.bottom > screen.top && r.top < screen.bottom) {
+                return r
+            }
+        }
+        return null
+    }
+
+    private val appStringCache = mutableMapOf<String, String?>()
+
+    /**
+     * Lit un texte dans les ressources d'une autre appli (ex. le titre « Stories » de Snapchat),
+     * dans la langue du téléphone. Renvoie null si introuvable.
+     */
+    fun appString(context: Context, packageName: String, name: String): String? =
+        appStringCache.getOrPut("$packageName/$name") {
+            try {
+                val res = context.packageManager.getResourcesForApplication(packageName)
+                val id = res.getIdentifier(name, "string", packageName)
+                if (id == 0) null else res.getString(id)
+            } catch (e: Exception) {
+                null
             }
         }
 

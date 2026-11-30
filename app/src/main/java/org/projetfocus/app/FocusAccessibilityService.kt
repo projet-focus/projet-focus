@@ -224,7 +224,7 @@ class FocusAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
         for (block in blocks) {
-            if (!block.detect(root)) continue
+            if (!block.detect(this, root)) continue
             val escaped = AdvancedBlocks.clickOnId(root, block.escapeIds) ||
                 AdvancedBlocks.clickOn(root, block.escapeTo)
             if (!escaped) performGlobalAction(GLOBAL_ACTION_BACK)
