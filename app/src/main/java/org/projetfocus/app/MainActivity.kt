@@ -207,6 +207,20 @@ class MainActivity : Activity() {
             13f, alpha = 0.7f,
         ))
         content.addView(Button(this).apply {
+            text = "⬛ Tester le cache noir (5 s)"
+            setOnClickListener {
+                val service = FocusAccessibilityService.instance
+                if (service == null) {
+                    android.widget.Toast.makeText(
+                        this@MainActivity, "Active d'abord le service d'accessibilité.",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                } else {
+                    service.testOverlay()
+                }
+            }
+        })
+        content.addView(Button(this).apply {
             text = "📸 Capturer l'écran suivant (dans 8 s)"
             setOnClickListener {
                 val service = FocusAccessibilityService.instance

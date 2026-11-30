@@ -288,6 +288,61 @@ object AdvancedBlocks {
         walk(root, 0)
     }
 
+    /**
+     * Rectangles à masquer dans une conversation Telegram : chaque message média.
+     *
+     * D'après le code source de Telegram, un message média annonce l'action de son bouton
+     * central : « Download », « Cancel download », « Play »… (photos avec ou sans légende,
+     * vidéos, GIF). On masque toute la bulle : Telegram ne donne pas la position de l'image
+     * seule. Les rectangles sont coupés pour ne pas recouvrir l'en-tête ni la barre du bas.
+     * Renvoie une liste vide si on n'est pas dans une conversation à filtrer.
+     */
+    fun telegramMediaRects(root: AccessibilityNodeInfo, channelsOnly: Boolean): List<Rect> {
+        val pkg = root.packageName?.toString() ?: return emptyList()
+        if (!pkg.startsWith("org.telegram.messenger")) return emptyList()
+        if (channelsOnly && !telegramInChannel) return emptyList()
+
+        val screen = screenBounds(root)
+        var top = screen.top
+        var bottom = screen.bottom
+        val mediaLabels = listOf("Download", "Cancel download", "Play", "Pause", "Télécharger",
+            "Annuler le téléchargement", "Lire")
+        val barLabels = listOf("Search", "Mute", "Unmute", "Gift", "Message", "Attach media",
+            "Emoji, stickers, and GIFs", "Rechercher", "Désactiver le son", "Activer le son")
+        val found = mutableListOf<Rect>()
+        var count = 0
+
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || count >= 3000 || depth > 50) return
+            count++
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            val desc = n.contentDescription?.toString()
+            if (desc == "Go back" || desc == "Retour") top = maxOf(top, r.bottom)
+            if (desc != null && barLabels.any { desc.startsWith(it) } && r.top > screen.height() / 2) {
+                bottom = minOf(bottom, r.top)
+            }
+            val text = n.text?.toString().orEmpty()
+            // Les messages vocaux ont aussi un bouton « Play » : on les laisse visibles.
+            val isVoice = listOf("Voice message", "Message vocal", "Audio").any { text.startsWith(it) } ||
+                Regex(", \\d{1,2}:\\d{2}, ").containsMatchIn(text)
+            val isMedia = !isVoice && (n.actionList.any { a ->
+                a.id == AccessibilityNodeInfo.ACTION_CLICK &&
+                    mediaLabels.any { it.equals(a.label?.toString(), ignoreCase = true) }
+            } || Regex("^(Photo|Video|GIF|Album|Vidéo)\\b").containsMatchIn(text))
+            if (isMedia && n.isVisibleToUser) {
+                found += r
+                return
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+
+        return found.mapNotNull { r ->
+            val clipped = Rect(r.left, maxOf(r.top, top), r.right, minOf(r.bottom, bottom))
+            clipped.takeIf { it.height() > 20 && it.width() > 20 }
+        }
+    }
+
     /** Menu proposant d'enregistrer un média dans la galerie ou les téléchargements. */
     private fun telegramSaveMenu(root: AccessibilityNodeInfo): Boolean =
         visibleLabels(root).any { (l, _) ->

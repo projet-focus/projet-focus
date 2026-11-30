@@ -50,9 +50,20 @@ class FocusAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var overlays: OverlayManager? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        overlays = OverlayManager(this)
+        // On (re)déclare nos besoins au démarrage du service : ainsi une mise à jour qui ajoute
+        // un besoin n'exige plus de redémarrer le téléphone.
+        serviceInfo = serviceInfo.apply {
+            eventTypes = eventTypes or AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
         handler.postDelayed(periodicCheck, CHECK_INTERVAL_MS)
         handler.postDelayed(sectionPoll, 1_000)
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -70,6 +81,7 @@ class FocusAccessibilityService : AccessibilityService() {
         // Fonctions avancées : sections bloquées dans certaines applis (ex. Actus de WhatsApp).
         val sectionBlocks = AdvancedBlocks.enabledFor(this, pkg)
         if (sectionBlocks.isNotEmpty()) checkSections(pkg, sectionBlocks)
+        if (pkg != packageName) updateTelegramOverlays()
 
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
@@ -237,6 +249,55 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private var lastSectionCheck = 0L
+    private var lastOverlayUpdate = 0L
+    private var overlayRecheckPending = false
+
+    /**
+     * Caches noirs sur les messages médias de Telegram (filtres « Texte seul » ou
+     * « Chaînes sans médias »). Recalculés à chaque défilement pour suivre les messages.
+     */
+    private fun updateTelegramOverlays() {
+        val manager = overlays ?: return
+        val now = now()
+        if (now - lastOverlayUpdate < 60) {
+            if (!overlayRecheckPending) {
+                overlayRecheckPending = true
+                handler.postDelayed({ overlayRecheckPending = false; updateTelegramOverlays() }, 70)
+            }
+            return
+        }
+        lastOverlayUpdate = now
+
+        val root = rootInActiveWindow
+        val pkg = root?.packageName?.toString()
+        if (root == null || pkg == null || !pkg.startsWith("org.telegram.messenger")) {
+            manager.clear()
+            return
+        }
+        val blocks = AdvancedBlocks.enabledFor(this, pkg).map { it.id }
+        val textOnly = "telegram_text_only" in blocks
+        val channels = "telegram_channels_text_only" in blocks
+        if (!textOnly && !channels) {
+            manager.clear()
+            return
+        }
+        val rects = AdvancedBlocks.telegramMediaRects(root, channelsOnly = !textOnly)
+        manager.showOnly(
+            rects.mapIndexed { i, r -> "tg-$i" to r }.toMap(),
+            blockTouch = true,
+            label = "Média masqué par Projet Focus",
+        )
+    }
+
+    /** Outil : affiche un cache noir en haut de l'écran pendant 5 secondes (preuve visuelle). */
+    fun testOverlay() {
+        val manager = overlays ?: return
+        val screen = android.graphics.Rect().also { rootInActiveWindow?.getBoundsInScreen(it) }
+        val width = if (screen.width() > 0) screen.width() else resources.displayMetrics.widthPixels
+        val rect = android.graphics.Rect(0, 300, width, 900)
+        manager.showOnly(mapOf("test" to rect), blockTouch = false, label = "Cache noir de test · Projet Focus")
+        handler.postDelayed({ manager.showOnly(emptyMap(), false, "") }, 5_000)
+    }
     private var sectionRecheckPending = false
 
     /**
@@ -250,6 +311,7 @@ class FocusAccessibilityService : AccessibilityService() {
             if (pkg != null) {
                 val list = AdvancedBlocks.enabledFor(this@FocusAccessibilityService, pkg)
                 if (list.isNotEmpty()) checkSections(pkg, list)
+                if (pkg != packageName) updateTelegramOverlays()
             }
             handler.postDelayed(this, 1_000)
         }
@@ -323,6 +385,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        overlays?.clear()
         handler.removeCallbacks(periodicCheck)
         handler.removeCallbacks(sectionPoll)
         runCatching { unregisterReceiver(screenOffReceiver) }
