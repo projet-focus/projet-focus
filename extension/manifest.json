@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Projet Focus",
+  "version": "0.1.0",
+  "description": "Garder la fonction utile des sites, couper ce qui capte l'attention. Open source, sans compte, sans collecte de données.",
+  "permissions": ["storage", "declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Projet Focus", "default_popup": "options.html" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.linkedin.com/*",
+        "*://*.instagram.com/*",
+        "*://*.tiktok.com/*",
+        "*://*.facebook.com/*"
+      ],
+      "js": ["blocks.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [{ "resources": ["blocked.html"], "matches": ["<all_urls>"] }]
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Projet Focus</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;width:420px;max-width:100%;background:#14181f;color:#e6e6e6;font:14px/1.45 system-ui,sans-serif}
+  main{padding:16px}
+  h1{font-size:18px;margin:0 0 4px} h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#8b95a1;margin:20px 0 8px}
+  .row{background:#1c222b;border-radius:10px;padding:12px;margin-bottom:8px}
+  .row b{display:block} .row small{color:#9aa3ad;display:block;margin:2px 0 8px}
+  .lock{color:#f0b35a;font-size:12px;margin-bottom:6px}
+  button{background:#2b3440;color:#e6e6e6;border:0;border-radius:8px;padding:6px 10px;margin-right:6px;cursor:pointer;font:inherit}
+  button.on{background:#3a7bd5} button:disabled{opacity:.5;cursor:default}
+  textarea{width:100%;box-sizing:border-box;height:110px;background:#0f1318;color:#e6e6e6;border:1px solid #2b3440;border-radius:8px;padding:8px;font:13px monospace}
+  dialog{background:#1c222b;color:#e6e6e6;border:0;border-radius:12px;max-width:360px}
+  dialog p{white-space:pre-line}
+  .warn{color:#ff6b5a;font-weight:700}
+  #version{color:#6b7480;font-size:12px}
+</style></head>
+<body><main>
+  <h1>Projet Focus</h1><div id="version"></div>
+  <h2>Fonctions avancées</h2>
+  <div id="blocks"></div>
+  <h2>Liste noire</h2>
+  <div class="row">
+    <small>Un domaine par ligne (ex. : reddit.com). Les sous-domaines sont inclus. Ajouter est immédiat ; retirer demande 30 s d'attente.</small>
+    <div class="lock" id="denyLock"></div>
+    <textarea id="deny" spellcheck="false"></textarea>
+    <div style="margin-top:8px"><button id="saveDeny">Enregistrer</button><button id="lockDeny">🔒 Verrouiller</button></div>
+  </div>
+  <h2>Limites</h2>
+  <div class="row"><small>Une extension peut être désactivée depuis la page des extensions du navigateur : sur PC, les verrous empêchent de changer les réglages ici, pas de supprimer l'extension. Le filtre anti-porno se règle côté DNS (NextDNS ou Cloudflare for Families, 1.1.1.3).</small></div>
+</main>
+<dialog id="dlg"><p id="dlgText"></p><div id="dlgButtons"></div></dialog>
+<script src="blocks.js"></script>
+<script src="options.js"></script>
+</body></html>

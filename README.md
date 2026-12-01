@@ -90,6 +90,18 @@ Première version visée (MVP) :
 
 Pourquoi Play Protect bloque : l'appli ne vient pas du Play Store et demande l'accès au service d'accessibilité, une combinaison que Google bloque par précaution. Le code est entièrement public dans ce dépôt.
 
+## Installer l'extension PC (Chrome, Edge, Brave)
+
+> ⚠️ Version expérimentale. Elle reprend les fonctions avancées de l'appli pour les sites web : YouTube (sans Shorts, sans recommandations, vidéos longues seulement), LinkedIn, Instagram, TikTok, Facebook, plus une liste noire de sites.
+
+1. Télécharge **[projet-focus-extension.zip](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus-extension.zip)** et décompresse-le dans un dossier que tu garderas (par exemple `Documents\projet-focus-extension`).
+2. Dans le navigateur, ouvre la page des extensions : `chrome://extensions` (Chrome, Brave) ou `edge://extensions` (Edge).
+3. Active le **Mode développeur** (interrupteur en haut à droite, ou à gauche sur Edge).
+4. Clique sur **« Charger l'extension non empaquetée »** et choisis le dossier décompressé.
+5. Épingle l'icône Projet Focus (pièce de puzzle → 📌) et clique dessus pour activer les blocages.
+
+Pour mettre à jour : remplace le contenu du dossier par la nouvelle version, puis clique sur ↻ sur la carte de l'extension. Tes réglages sont conservés.
+
 ## Qui on cherche
 
 - **Développeurs Android** (Kotlin / Java), surtout si vous connaissez les services d'accessibilité ou les launchers

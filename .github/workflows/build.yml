@@ -53,4 +53,5 @@ jobs:
             gh release create derniere-version --prerelease \
               --title "Dernière version (test)" \
               --notes "Version de test fabriquée automatiquement à chaque modification du code. Télécharge projet-focus.apk et installe-le sur ton téléphone Android."
-          gh release upload derniere-version projet-focus.apk --clobber
+          (cd extension && zip -qr ../projet-focus-extension.zip .)
+          gh release upload derniere-version projet-focus.apk projet-focus-extension.zip --clobber
