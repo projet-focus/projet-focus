@@ -90,7 +90,16 @@ Première version visée (MVP) :
 
 Pourquoi Play Protect bloque : l'appli ne vient pas du Play Store et demande l'accès au service d'accessibilité, une combinaison que Google bloque par précaution. Le code est entièrement public dans ce dépôt.
 
-## Installer l'extension PC (Chrome, Edge, Brave)
+## Installer l'extension PC sur Firefox
+
+1. Télécharge **[projet-focus-firefox.xpi](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus-firefox.xpi)**.
+2. Dans Firefox, ouvre `about:debugging#/runtime/this-firefox`.
+3. Clique sur **« Charger un module complémentaire temporaire… »** et choisis le fichier téléchargé.
+4. Épingle l'icône Projet Focus (pièce de puzzle → 📌) et clique dessus pour activer les blocages.
+
+⚠️ Tant que l'extension n'est pas signée par Mozilla, Firefox la retire à chaque fermeture (tes réglages sont conservés : il suffit de la recharger). Une version signée, installable pour de bon, est prévue.
+
+## Installer l'extension PC sur Chrome, Edge ou Brave
 
 > ⚠️ Version expérimentale. Elle reprend les fonctions avancées de l'appli pour les sites web : YouTube (sans Shorts, sans recommandations, vidéos longues seulement), LinkedIn, Instagram, TikTok, Facebook, plus une liste noire de sites.
 
