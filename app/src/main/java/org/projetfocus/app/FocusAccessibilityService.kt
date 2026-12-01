@@ -55,7 +55,7 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        overlays = OverlayManager(this)
+        overlays = OverlayManager(this) { points, duration -> replaySwipe(points, duration) }
         // On (re)déclare nos besoins au démarrage du service : ainsi une mise à jour qui ajoute
         // un besoin n'exige plus de redémarrer le téléphone.
         serviceInfo = serviceInfo.apply {
@@ -286,6 +286,31 @@ class FocusAccessibilityService : AccessibilityService() {
             pieces.mapIndexed { i, p -> "tg-$i" to OverlayManager.Item(p.rect, p.text, p.textTop) }.toMap(),
             blockTouch = true,
         )
+    }
+
+    /**
+     * Rejoue dans l'appli en dessous un glissement fait sur un cache : les caches deviennent
+     * traversables le temps du geste, puis redeviennent bloquants.
+     * La durée est raccourcie (max 300 ms) pour garder l'élan d'un lancer rapide.
+     */
+    private fun replaySwipe(points: List<Pair<Float, Float>>, durationMs: Long) {
+        val manager = overlays ?: return
+        if (points.size < 2) return
+        val path = android.graphics.Path().apply {
+            moveTo(points.first().first, points.first().second)
+            points.drop(1).forEach { (x, y) -> lineTo(x, y) }
+        }
+        val duration = durationMs.coerceIn(60, 300)
+        val gesture = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, duration))
+            .build()
+        manager.setTouchable(false)
+        val restore = { handler.postDelayed({ manager.setTouchable(true) }, 80) }
+        val sent = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: android.accessibilityservice.GestureDescription?) { restore() }
+            override fun onCancelled(gestureDescription: android.accessibilityservice.GestureDescription?) { restore() }
+        }, null)
+        if (!sent) restore()
     }
 
     /** Outil : affiche un cache noir en haut de l'écran pendant 5 secondes (preuve visuelle). */

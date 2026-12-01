@@ -17,7 +17,11 @@ import android.widget.TextView
  * Un cache peut afficher un texte (ex. la légende d'une photo masquée) : on garde le texte,
  * on retire le visuel.
  */
-class OverlayManager(private val service: AccessibilityService) {
+class OverlayManager(
+    private val service: AccessibilityService,
+    /** Appelé quand l'utilisateur fait glisser son doigt sur un cache (points à l'écran, durée en ms). */
+    private val onSwipe: (points: List<Pair<Float, Float>>, durationMs: Long) -> Unit = { _, _ -> },
+) {
 
     /** Un cache : rectangle à l'écran, texte facultatif, et position du haut du texte. */
     data class Item(val rect: Rect, val text: String? = null, val textTop: Int = rect.top)
@@ -67,8 +71,9 @@ class OverlayManager(private val service: AccessibilityService) {
             setPadding(pad, pad, pad, pad)
         }
         val root = FrameLayout(service).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(23, 33, 43))   // fond du thème sombre de Telegram
             clipChildren = true
+            setOnTouchListener(swipeRecorder())
             addView(label, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
             ))
@@ -87,6 +92,44 @@ class OverlayManager(private val service: AccessibilityService) {
             y = r.top
         }
         return runCatching { windowManager.addView(root, params) }.map { Shown(root, label, params) }.getOrNull()
+    }
+
+    /**
+     * Un appui simple sur un cache est bloqué (pas de téléchargement, pas d'ouverture).
+     * Un glissement est enregistré puis rejoué dans l'appli en dessous, pour pouvoir défiler.
+     */
+    private fun swipeRecorder() = object : android.view.View.OnTouchListener {
+        private val points = mutableListOf<Pair<Float, Float>>()
+        private var start = 0L
+
+        override fun onTouch(v: android.view.View, e: android.view.MotionEvent): Boolean {
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    points.clear()
+                    start = e.eventTime
+                    points += e.rawX to e.rawY
+                }
+                android.view.MotionEvent.ACTION_MOVE -> points += e.rawX to e.rawY
+                android.view.MotionEvent.ACTION_UP -> {
+                    points += e.rawX to e.rawY
+                    val (x0, y0) = points.first()
+                    val (x1, y1) = points.last()
+                    val distance = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble())
+                    if (distance > 24 * density) onSwipe(points.toList(), e.eventTime - start)
+                }
+            }
+            return true   // le toucher ne traverse jamais directement
+        }
+    }
+
+    /** Rend tous les caches « traversables » (pendant qu'on rejoue un glissement) ou non. */
+    fun setTouchable(touchable: Boolean) {
+        for (shown in views.values) {
+            val p = shown.params
+            p.flags = if (touchable) p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            else p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            runCatching { windowManager.updateViewLayout(shown.root, p) }
+        }
     }
 
     private fun remove(key: String) {
