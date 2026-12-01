@@ -82,8 +82,11 @@ Première version visée (MVP) :
 3. Ouvre le fichier téléchargé et touche **Installer** (autorise l'installation depuis ton navigateur si Android le demande).
 4. Ouvre **Projet Focus** et active les deux autorisations avec les boutons **« Activer »** :
    - **Statistiques d'utilisation** : pour mesurer le temps passé dans chaque appli.
-   - **Service d'accessibilité** : pour repérer l'appli ouverte et afficher le panneau de blocage. Il ne lit pas le contenu de l'écran. Si Android affiche « Paramètre restreint » : infos de l'appli → ⋮ → **« Autoriser les paramètres restreints »**, puis réessaie.
+   - **Service d'accessibilité** : pour repérer l'appli ouverte, afficher le panneau de blocage et, pour les fonctions avancées, repérer les zones à bloquer (fil Instagram, Shorts, médias Telegram…). Tout reste sur le téléphone : rien n'est enregistré ni envoyé. Si Android affiche « Paramètre restreint » : infos de l'appli → ⋮ → **« Autoriser les paramètres restreints »**, puis réessaie.
 5. Touche **« + Ajouter une limite »**, choisis une appli et un nombre de minutes par jour (0 = bloquée toute la journée).
+6. Facultatif : section **Filtres** pour le filtre anti-porno / anti-jeux, section **Fonctions avancées** pour bloquer seulement certaines parties d'une appli.
+
+**Après une mise à jour**, si une fonction avancée ne réagit pas, **redémarre le téléphone** : quand l'appli demande une nouvelle capacité au service d'accessibilité (par exemple simuler un glissement de doigt), Android ne l'applique qu'après un redémarrage.
 
 Pourquoi Play Protect bloque : l'appli ne vient pas du Play Store et demande l'accès au service d'accessibilité, une combinaison que Google bloque par précaution. Le code est entièrement public dans ce dépôt.
 
