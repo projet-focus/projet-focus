@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Projet Focus",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Garder la fonction utile des sites, couper ce qui capte l'attention. Open source, sans compte, sans collecte de données.",
   "permissions": ["storage", "declarativeNetRequest"],
   "host_permissions": ["<all_urls>"],

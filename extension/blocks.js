@@ -24,6 +24,12 @@ var PF_BLOCKS = [
       "ytd-rich-item-renderer:has(a[href^='/shorts/'])",
       "grid-shelf-view-model",
       "ytm-shorts-lockup-view-model",
+      // site mobile (m.youtube.com, Firefox sur téléphone)
+      "ytm-reel-shelf-renderer",
+      "ytm-pivot-bar-item-renderer:has(.pivot-shorts)",
+      "ytm-rich-item-renderer:has(a[href^='/shorts/'])",
+      "ytm-video-with-context-renderer:has(a[href^='/shorts/'])",
+      "ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model)",
     ],
   },
   {
@@ -37,6 +43,8 @@ var PF_BLOCKS = [
       "#related",
       ".ytp-endscreen-content",
       ".ytp-ce-element",
+      "ytm-browse:has(ytm-feed-filter-chip-bar-renderer) ytm-rich-grid-renderer",
+      "ytm-item-section-renderer[section-identifier='related-items']",
     ],
   },
   {
