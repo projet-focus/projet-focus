@@ -30,6 +30,11 @@ data class SectionBlock(
     val escapeIds: List<String> = emptyList(),
     /** Autres versions de la même appli (ex. Telegram téléchargé sur telegram.org). */
     val extraPackages: List<String> = emptyList(),
+    /**
+     * Liens à ouvrir dès qu'on entre dans l'appli, pour arriver directement sur la partie utile
+     * (ex. la messagerie d'Instagram) sans jamais passer par l'accueil. Essayés dans l'ordre.
+     */
+    val openWith: List<String> = emptyList(),
 )
 
 object AdvancedBlocks {
@@ -60,6 +65,7 @@ object AdvancedBlocks {
             },
             escapeIds = listOf("com.instagram.android:id/direct_tab"),
             escapeTo = listOf("Messages", "Message", "Direct"),
+            openWith = listOf("instagram://direct-inbox", "https://www.instagram.com/direct/inbox/"),
         ),
         SectionBlock(
             id = "tiktok_inbox_only",

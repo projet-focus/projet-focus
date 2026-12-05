@@ -17,6 +17,8 @@
     <!-- Pouvoir lister les applis installées (pour choisir celles à limiter)
          et les écrans d'accueil (pour savoir quand on revient à l'accueil). -->
     <queries>
+        <!-- Pour ouvrir Instagram directement sur la messagerie. -->
+        <package android:name="com.instagram.android" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

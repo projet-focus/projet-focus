@@ -80,6 +80,12 @@ class FocusAccessibilityService : AccessibilityService() {
 
         // Fonctions avancées : sections bloquées dans certaines applis (ex. Actus de WhatsApp).
         val sectionBlocks = AdvancedBlocks.enabledFor(this, pkg)
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            pkg !in ignoredPackages() && pkg != "com.android.systemui"
+        ) {
+            if (pkg != lastForeground && sectionBlocks.isNotEmpty()) onEnterApp(pkg, sectionBlocks)
+            lastForeground = pkg
+        }
         if (sectionBlocks.isNotEmpty()) checkSections(pkg, sectionBlocks)
         if (pkg != packageName) updateTelegramOverlays()
 
@@ -237,7 +243,8 @@ class FocusAccessibilityService : AccessibilityService() {
         if (root.packageName?.toString() != pkg) return
         for (block in blocks) {
             if (!block.detect(this, root)) continue
-            val escaped = AdvancedBlocks.clickOnId(root, block.escapeIds) ||
+            val escaped = openUsefulPart(pkg, block) ||
+                AdvancedBlocks.clickOnId(root, block.escapeIds) ||
                 AdvancedBlocks.clickOn(root, block.escapeTo)
             if (!escaped) performGlobalAction(GLOBAL_ACTION_BACK)
             if (now - lastSectionToast > 5_000) {
@@ -249,6 +256,47 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private var lastSectionCheck = 0L
+    private var lastForeground: String? = null
+    private var lastOpenWith = 0L
+
+    /**
+     * Ouvre directement la partie utile de l'appli par un lien interne (ex. messagerie
+     * d'Instagram) : plus rapide et plus sûr qu'un clic sur un onglet pas encore affiché.
+     * Au plus une fois toutes les 3 s, ensuite on retombe sur le clic.
+     */
+    private fun openUsefulPart(pkg: String, block: SectionBlock): Boolean {
+        if (block.openWith.isEmpty() || now() - lastOpenWith < 3_000) return false
+        for (link in block.openWith) {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
+                .setPackage(pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(packageManager) == null) continue
+            if (runCatching { startActivity(intent) }.isSuccess) {
+                lastOpenWith = now()
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * On vient d'entrer dans une appli qui a des blocages avancés :
+     * on vérifie l'écran tout de suite puis plusieurs fois pendant le chargement,
+     * sans attendre la vérification régulière, pour que l'accueil ne reste jamais affiché.
+     * (Pas de renvoi aveugle : ouvrir Instagram depuis une notification de message doit
+     * mener à la conversation.)
+     */
+    private fun onEnterApp(pkg: String, blocks: List<SectionBlock>) {
+        for (delay in listOf(0L, 150L, 400L, 800L, 1_500L, 2_500L, 4_000L)) {
+            handler.postDelayed({
+                val current = rootInActiveWindow?.packageName?.toString()
+                if (current == pkg) {
+                    lastSectionCheck = 0L
+                    checkSections(pkg, AdvancedBlocks.enabledFor(this, pkg))
+                }
+            }, delay)
+        }
+    }
     private var lastOverlayUpdate = 0L
     private var overlayRecheckPending = false
 
