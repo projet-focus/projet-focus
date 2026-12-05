@@ -57,7 +57,7 @@ object AdvancedBlocks {
                 "Messages, profils (s'abonner, se désabonner) et reels reçus en message " +
                 "restent accessibles.",
             detect = { _, root ->
-                selectedTab(root, listOf(
+                instagramFeedShown(root) || selectedTab(root, listOf(
                     "Home", "Accueil",
                     "Search and explore", "Rechercher et explorer", "Search", "Rechercher",
                     "Reels",
@@ -475,6 +475,30 @@ object AdvancedBlocks {
                 node.matches(name) && (node.isSelected || node.parent?.isSelected == true)
             }
         }
+
+    /**
+     * Accueil, Explorer ou lecteur de Reels d'Instagram affiché ?
+     * Repères repris de Curbox (open source, GPL v3) : Instagram marque parfois comme
+     * sélectionné seulement l'icône de l'onglet, pas l'onglet lui-même (c'est le cas à l'ouverture).
+     */
+    fun instagramFeedShown(root: AccessibilityNodeInfo): Boolean {
+        val ig = "com.instagram.android:id/"
+        // Bandeau des stories en haut du fil d'accueil.
+        if (visibleById(root, ig + "reels_tray_container") != null) return true
+        // Grille d'Explorer.
+        if (visibleById(root, ig + "grid_card_layout_container") != null) return true
+        // Lecteur de Reels, sauf un reel ouvert depuis un message (barre de réponse présente).
+        if (visibleById(root, ig + "clips_viewer_view_pager") != null &&
+            visibleById(root, ig + "reply_bar_container_scroll_view") == null
+        ) return true
+        // Onglet Accueil (ou son icône) sélectionné.
+        for (tab in root.findAccessibilityNodeInfosByViewId(ig + "feed_tab")) {
+            if (!tab.isVisibleToUser) continue
+            if (tab.isSelected) return true
+            if (tab.findAccessibilityNodeInfosByViewId(ig + "tab_icon").any { it.isSelected }) return true
+        }
+        return false
+    }
 
     /** Rectangle de l'écran (celui de la fenêtre affichée). */
     fun screenBounds(root: AccessibilityNodeInfo): Rect = Rect().also { root.getBoundsInScreen(it) }
