@@ -318,6 +318,19 @@ class FocusAccessibilityService : AccessibilityService() {
 
         val root = rootInActiveWindow
         val pkg = root?.packageName?.toString()
+        if (root != null && pkg == "com.discord") {
+            if ("discord_servers_text_only" !in AdvancedBlocks.enabledFor(this, pkg).map { it.id }) {
+                manager.clear()
+                return
+            }
+            manager.showOnly(
+                AdvancedBlocks.discordMediaRects(root).mapIndexed { i, r ->
+                    "dc-$i" to OverlayManager.Item(r, "🖼  Média masqué")
+                }.toMap(),
+                blockTouch = true,
+            )
+            return
+        }
         if (root == null || pkg == null || !pkg.startsWith("org.telegram.messenger")) {
             manager.clear()
             return

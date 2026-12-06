@@ -170,7 +170,84 @@ object AdvancedBlocks {
                 telegramMediaOpen(context, root) || telegramSaveMenu(root)
             },
         ),
+        SectionBlock(
+            id = "discord_servers_text_only",
+            packageName = "com.discord",
+            title = "Discord : serveurs sans médias",
+            description = "Dans les salons des serveurs, chaque image, GIF ou vidéo est recouvert " +
+                "d'un cache : impossible de le voir, l'ouvrir ou l'enregistrer. Les messages restent " +
+                "lisibles. Les conversations privées gardent leurs médias.",
+            // Le masquage se fait par caches (voir FocusAccessibilityService.updateMediaOverlays).
+            detect = { _, _ -> false },
+        ),
     )
+
+    // --- Discord ---
+
+    /** Identifiants des médias dans une conversation Discord (repérés par capture, déc. 2026). */
+    private val discordMediaIds = listOf(
+        "com.discord:id/media_view",
+        "com.discord:id/embed_image",
+        "com.discord:id/embed_thumbnail",
+        "com.discord:id/sticker_view",
+    )
+
+    /**
+     * Dans un salon de serveur ? (en-tête « nom (salon) », ou barre d'envoi « … dans #nom »).
+     * Une conversation privée n'a ni l'un ni l'autre.
+     */
+    fun discordInServer(root: AccessibilityNodeInfo): Boolean {
+        for (input in root.findAccessibilityNodeInfosByViewId("com.discord:id/chat_input_edit_text")) {
+            val hint = listOfNotNull(input.text, input.hintText).joinToString(" ")
+            if (hint.contains("#")) return true
+        }
+        var found = false
+        fun walk(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || found || depth > 6) return
+            val desc = node.contentDescription?.toString().orEmpty()
+            if (desc.endsWith("(salon)") || desc.endsWith("(channel)") ||
+                desc.endsWith("(fil)") || desc.endsWith("(thread)")
+            ) { found = true; return }
+            for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        return found
+    }
+
+    /** Rectangles des médias visibles dans un salon de serveur Discord (vide ailleurs). */
+    fun discordMediaRects(root: AccessibilityNodeInfo): List<Rect> {
+        if (root.packageName?.toString() != "com.discord") return emptyList()
+        if (!discordInServer(root)) return emptyList()
+        // Zone de la conversation : on ne recouvre jamais l'en-tête ni la barre d'envoi.
+        val area = findScrollableList(root)?.let { Rect().also { r -> it.getBoundsInScreen(r) } }
+            ?: screenBounds(root)
+        val rects = mutableListOf<Rect>()
+        for (id in discordMediaIds) {
+            for (node in root.findAccessibilityNodeInfosByViewId(id)) {
+                if (!node.isVisibleToUser) continue
+                val r = Rect().also { node.getBoundsInScreen(it) }
+                if (r.isEmpty || !r.intersect(area) || r.isEmpty) continue
+                rects += r
+            }
+        }
+        return rects
+    }
+
+    private fun findScrollableList(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0
+        fun walk(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 8) return
+            if (node.isScrollable && node.className?.toString()?.endsWith("RecyclerView") == true) {
+                val r = Rect().also { node.getBoundsInScreen(it) }
+                val a = r.width() * r.height()
+                if (a > bestArea) { best = node; bestArea = a }
+            }
+            for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        return best
+    }
 
     // --- YouTube ---
 
