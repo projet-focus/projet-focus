@@ -56,6 +56,6 @@ jobs:
           (cd extension && zip -qr ../projet-focus-extension.zip .)
           # Variante Firefox : script d'arrière-plan classique + identifiant Mozilla.
           rm -rf firefox && cp -r extension firefox
-          jq 'del(.background.service_worker) | .background.scripts=["background.js"] | .browser_specific_settings={gecko:{id:"projet-focus@projet-focus.org",strict_min_version:"128.0",data_collection_permissions:{required:["none"]}}}' extension/manifest.json > firefox/manifest.json
+          jq 'del(.background.service_worker) | .background.scripts=["background.js"] | .permissions += ["webRequest","webRequestBlocking"] | .browser_specific_settings={gecko:{id:"projet-focus@projet-focus.org",strict_min_version:"128.0",data_collection_permissions:{required:["none"]}}}' extension/manifest.json > firefox/manifest.json
           (cd firefox && zip -qr ../projet-focus-firefox.xpi .)
           gh release upload derniere-version projet-focus.apk projet-focus-extension.zip projet-focus-firefox.xpi --clobber

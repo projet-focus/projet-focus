@@ -13,13 +13,19 @@
       const shorts = mine.find((b) => b.id === "youtube_no_shorts");
       if (shorts && !active.includes(shorts)) active.push(shorts);
     }
-    const sel = active.flatMap((b) => b.hide);
-    style.textContent = sel.length ? sel.join(",\n") + " { display: none !important; }" : "";
     (document.head || document.documentElement).appendChild(style);
     check();
   }
 
+  // Les zones à masquer peuvent dépendre de la page (ex. Discord : serveurs seulement).
+  function updateStyle() {
+    const sel = active.filter((b) => !b.when || b.when()).flatMap((b) => b.hide);
+    const css = sel.length ? sel.join(",\n") + " { display: none !important; }" : "";
+    if (style.textContent !== css) style.textContent = css;
+  }
+
   function check() {
+    updateStyle();
     for (const b of active) {
       const to = b.redirect(new URL(location.href)) || (b.check && b.check());
       if (to) {

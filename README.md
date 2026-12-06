@@ -92,6 +92,8 @@ Pourquoi Play Protect bloque : l'appli ne vient pas du Play Store et demande l'a
 
 ## Installer l'extension PC sur Firefox
 
+L'extension reprend les fonctions de l'appli Android pour les sites web : limites de temps et niveaux 1 à 5 par site (friction de 10 s, verrous), filtre des sites de jeux, filtre web anti-adulte ou profil NextDNS (Firefox seulement), listes noire et blanche, et fonctions avancées (YouTube, LinkedIn, Instagram, TikTok, Facebook, Discord, Telegram, WhatsApp, Snapchat).
+
 1. Télécharge **[projet-focus-firefox.xpi](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus-firefox.xpi)**.
 2. Dans Firefox, ouvre `about:debugging#/runtime/this-firefox`.
 3. Clique sur **« Charger un module complémentaire temporaire… »** et choisis le fichier téléchargé.

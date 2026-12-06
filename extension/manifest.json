@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Projet Focus",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Garder la fonction utile des sites, couper ce qui capte l'attention. Open source, sans compte, sans collecte de données.",
   "permissions": ["storage", "declarativeNetRequest"],
   "host_permissions": ["<all_urls>"],
@@ -15,12 +15,21 @@
         "*://*.linkedin.com/*",
         "*://*.instagram.com/*",
         "*://*.tiktok.com/*",
-        "*://*.facebook.com/*"
+        "*://*.facebook.com/*",
+        "*://*.discord.com/*",
+        "*://web.telegram.org/*",
+        "*://web.whatsapp.com/*",
+        "*://*.snapchat.com/*"
       ],
       "js": ["blocks.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["limits.js"],
+      "run_at": "document_idle"
     }
   ],
-  "web_accessible_resources": [{ "resources": ["blocked.html"], "matches": ["<all_urls>"] }]
+  "web_accessible_resources": [{ "resources": ["blocked.html", "blocked.js"], "matches": ["<all_urls>"] }]
 }

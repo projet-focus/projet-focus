@@ -107,4 +107,77 @@ var PF_BLOCKS = [
       u.pathname === "/" || /^\/(watch|reel|reels|marketplace|gaming)(\/|$)/.test(u.pathname) ? "/messages/" : null,
     hide: [],
   },
+  {
+    id: "discord_servers_no_media",
+    host: "discord.com",
+    title: "Discord : serveurs sans médias",
+    why: "Dans les salons des serveurs, images, GIF, vidéos et aperçus de liens sont masqués. Le texte reste lisible ; les messages privés gardent leurs médias.",
+    redirect: () => null,
+    // Seulement dans un serveur : /channels/<serveur>/… (les messages privés sont /channels/@me/…).
+    when: () => /^\/channels\/(?!@me)[^/]+/.test(location.pathname),
+    hide: [
+      "[id^='message-accessories-'] [class*='imageWrapper']",
+      "[id^='message-accessories-'] [class*='mosaicItem']",
+      "[id^='message-accessories-'] [class*='imageContent']",
+      "[id^='message-accessories-'] video",
+      "[id^='message-accessories-'] [class*='embedImage']",
+      "[id^='message-accessories-'] [class*='embedThumbnail']",
+      "[id^='message-accessories-'] [class*='embedVideo']",
+      "[id^='message-accessories-'] [class*='gifVideo']",
+      "[id^='message-accessories-'] [class*='stickerAsset']",
+    ],
+  },
+  {
+    id: "telegram_channels_text_only",
+    host: "web.telegram.org",
+    title: "Telegram : chaînes sans médias",
+    why: "Dans les chaînes, photos, vidéos et aperçus sont masqués ; le texte reste lisible. Conversations privées et groupes gardent leurs médias.",
+    redirect: () => null,
+    // Une chaîne affiche « abonnés » / « subscribers » sous son nom.
+    when: () => /subscriber|abonné/i.test(
+      (document.querySelector(".chat-info, .ChatInfo, .MiddleHeader") || {}).textContent || ""),
+    hide: [
+      ".bubble .attachment", ".bubble .media-container", ".bubble video", ".bubble .webpage .preview",
+      ".bubble .album-item",
+      ".message-content .media-inner", ".message-content .Album", ".message-content video",
+      ".message-content .WebPage .media-inner",
+    ],
+  },
+  {
+    id: "telegram_text_only",
+    host: "web.telegram.org",
+    title: "Telegram : texte seul",
+    why: "Photos, vidéos et aperçus sont masqués partout. Les messages restent lisibles.",
+    redirect: () => null,
+    hide: [
+      ".bubble .attachment", ".bubble .media-container", ".bubble video", ".bubble .webpage .preview",
+      ".bubble .album-item",
+      ".message-content .media-inner", ".message-content .Album", ".message-content video",
+      ".message-content .WebPage .media-inner",
+    ],
+  },
+  {
+    id: "whatsapp_no_updates",
+    host: "web.whatsapp.com",
+    title: "WhatsApp sans Actus",
+    why: "Les boutons Actus, Statut et Chaînes disparaissent. Discussions et appels restent.",
+    redirect: () => null,
+    hide: [
+      "[aria-label='Actus']", "[aria-label='Updates']",
+      "[aria-label='Statut']", "[aria-label='Status']",
+      "[aria-label='Chaînes']", "[aria-label='Channels']",
+      "button:has([data-icon^='status'])", "button:has([data-icon^='newsletter'])",
+      "div[role='button']:has([data-icon^='status'])", "div[role='button']:has([data-icon^='newsletter'])",
+    ],
+  },
+  {
+    id: "snapchat_chat_only",
+    host: "snapchat.com",
+    title: "Snapchat : chat seulement",
+    why: "Spotlight, Discover et les Stories publiques renvoient vers le chat (web.snapchat.com).",
+    redirect: (u) =>
+      u.hostname !== "web.snapchat.com" && /^\/(spotlight|discover|stories|explore)(\/|$)/.test(u.pathname)
+        ? "https://web.snapchat.com/" : null,
+    hide: [],
+  },
 ];
