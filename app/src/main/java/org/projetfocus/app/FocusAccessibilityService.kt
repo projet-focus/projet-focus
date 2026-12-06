@@ -324,7 +324,7 @@ class FocusAccessibilityService : AccessibilityService() {
                 return
             }
             manager.showOnly(
-                AdvancedBlocks.discordMediaRects(root).mapIndexed { i, r ->
+                AdvancedBlocks.discordMediaRects(this, root).mapIndexed { i, r ->
                     "dc-$i" to OverlayManager.Item(r, "🖼  Média masqué")
                 }.toMap(),
                 blockTouch = true,

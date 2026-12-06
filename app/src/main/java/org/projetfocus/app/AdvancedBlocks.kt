@@ -215,19 +215,47 @@ object AdvancedBlocks {
     }
 
     /** Rectangles des médias visibles dans un salon de serveur Discord (vide ailleurs). */
-    fun discordMediaRects(root: AccessibilityNodeInfo): List<Rect> {
+    fun discordMediaRects(context: Context, root: AccessibilityNodeInfo): List<Rect> {
         if (root.packageName?.toString() != "com.discord") return emptyList()
         if (!discordInServer(root)) return emptyList()
         // Zone de la conversation : on ne recouvre jamais l'en-tête ni la barre d'envoi.
-        val area = findScrollableList(root)?.let { Rect().also { r -> it.getBoundsInScreen(r) } }
-            ?: screenBounds(root)
+        val list = findScrollableList(root)
+        val area = list?.let { Rect().also { r -> it.getBoundsInScreen(r) } } ?: screenBounds(root)
         val rects = mutableListOf<Rect>()
+
+        // 1. Repérage général : dans la conversation, tout bloc assez grand qui ne contient
+        //    aucun texte est un visuel (photo, GIF, vidéo, aperçu de lien…), quel que soit
+        //    son identifiant. Les avatars, petits, ne sont pas concernés.
+        val density = context.resources.displayMetrics.density
+        val minW = 100 * density
+        val minH = 70 * density
+        fun hasText(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (!node.text.isNullOrBlank()) return true
+            if (depth > 6) return false
+            for (i in 0 until node.childCount) {
+                val c = node.getChild(i) ?: continue
+                if (hasText(c, depth + 1)) return true
+            }
+            return false
+        }
+        fun walk(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 12) return
+            val r = Rect().also { node.getBoundsInScreen(it) }
+            if (depth > 0 && r.width() >= minW && r.height() >= minH && !hasText(node, 0)) {
+                if (node.isVisibleToUser && r.intersect(area) && !r.isEmpty) rects += r
+                return   // tout le bloc est couvert : inutile de regarder dedans
+            }
+            for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1)
+        }
+        if (list != null) walk(list, 0)
+
         for (id in discordMediaIds) {
             for (node in root.findAccessibilityNodeInfosByViewId(id)) {
                 if (!node.isVisibleToUser) continue
                 val r = Rect().also { node.getBoundsInScreen(it) }
                 if (r.isEmpty || !r.intersect(area) || r.isEmpty) continue
-                rects += r
+                // 2. Identifiants connus, au cas où un média contiendrait du texte (légende).
+                if (rects.none { it.contains(r) }) rects += r
             }
         }
         return rects
