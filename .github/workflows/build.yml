@@ -59,4 +59,6 @@ jobs:
           jq 'del(.background.service_worker) | .background.scripts=["background.js"] | .permissions += ["webRequest","webRequestBlocking"] | .browser_specific_settings={gecko:{id:"projet-focus@projet-focus.org",strict_min_version:"128.0",data_collection_permissions:{required:["none"]}}}' extension/manifest.json > firefox/manifest.json
           (cd firefox && zip -qr ../projet-focus-firefox.xpi .)
           (cd windows && zip -q ../projet-focus-windows.zip *.bat)
-          gh release upload derniere-version projet-focus.apk projet-focus-extension.zip projet-focus-firefox.xpi projet-focus-windows.zip --clobber
+          node apple/build-userscript.js > projet-focus.user.js
+          cp apple/filtre-adulte-cloudflare.mobileconfig .
+          gh release upload derniere-version projet-focus.apk projet-focus-extension.zip projet-focus-firefox.xpi projet-focus-windows.zip projet-focus.user.js filtre-adulte-cloudflare.mobileconfig --clobber

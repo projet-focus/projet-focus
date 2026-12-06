@@ -101,6 +101,37 @@ L'extension reprend les fonctions de l'appli Android pour les sites web : limite
 
 ⚠️ Tant que l'extension n'est pas signée par Mozilla, Firefox la retire à chaque fermeture (tes réglages sont conservés : il suffit de la recharger). Une version signée, installable pour de bon, est prévue.
 
+## iPhone, iPad et Mac
+
+Apple interdit à une appli de lire l'écran des autres applis : impossible de masquer seulement le fil d'Instagram dans l'appli Instagram. La parade : **bloquer les applis avec Temps d'écran et passer par les sites, filtrés dans Safari**.
+
+### 1. Filtrer les sites dans Safari (gratuit)
+
+1. Installe **Userscripts** (gratuite, open source) depuis l'App Store.
+2. Réglages → Safari → Extensions → **Userscripts** : active-la et autorise-la sur **tous les sites web**.
+3. Ouvre l'appli Userscripts une fois et choisis un dossier (par exemple « Sur mon iPhone »).
+4. Dans Safari, ouvre **[projet-focus.user.js](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus.user.js)**, touche l'icône Userscripts dans la barre d'adresse, puis **Installer**.
+5. Pour choisir les blocages : ouvre le script dans l'appli Userscripts et passe chaque ligne du haut à `true` ou `false`.
+
+Mêmes blocages que l'extension PC : YouTube sans Shorts ni recommandations, Instagram, TikTok et Facebook en messagerie seulement, LinkedIn utile, Discord et Telegram sans médias, WhatsApp sans Actus, Snapchat chat seulement.
+
+### 2. Bloquer les applis
+
+Réglages → **Temps d'écran** → Limites d'apps : mets Instagram, TikTok, etc. à 1 minute par jour, pour passer par Safari à la place.
+
+### 3. Filtre web anti-adulte sur tout l'appareil
+
+- Avec NextDNS : profil à générer sur **apple.nextdns.io** avec ton identifiant.
+- Sans NextDNS : ouvre **[filtre-adulte-cloudflare.mobileconfig](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/filtre-adulte-cloudflare.mobileconfig)** dans Safari, puis Réglages → **Profil téléchargé** → Installer. (S'il arrive dans Fichiers, touche-le là.)
+
+### 4. Friction à l'ouverture d'une appli (Raccourcis)
+
+Appli Raccourcis → Automatisation → **+** → **App** → choisis l'appli → « Est ouverte » → **Exécuter immédiatement**. Actions : **Attendre** 10 secondes, puis **Afficher l'alerte** « Tu veux vraiment ouvrir cette appli ? » (avec le bouton Annuler, qui arrête là), puis rien d'autre. Annuler → reviens à l'écran d'accueil.
+
+### Limites
+
+Tous ces réglages se retirent depuis l'iPhone. Pour un verrou impossible à retirer (équivalent du niveau 5), il faut « superviser » l'iPhone (outil iMazing sur Windows, efface le téléphone) : à venir.
+
 ## Verrouiller les navigateurs sur Windows
 
 Les extensions ne protègent pas la navigation privée, et n'importe quel navigateur peut servir de porte de sortie. Ce petit programme règle Firefox, Edge et Chrome d'un coup :

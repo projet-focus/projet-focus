@@ -13,8 +13,15 @@
       const shorts = mine.find((b) => b.id === "youtube_no_shorts");
       if (shorts && !active.includes(shorts)) active.push(shorts);
     }
-    (document.head || document.documentElement).appendChild(style);
+    attach();
     check();
+  }
+
+  // La page peut ne pas exister encore (tout début du chargement) : on réessaie.
+  function attach() {
+    const parent = document.head || document.documentElement;
+    if (!parent) return setTimeout(attach, 10);
+    if (!style.isConnected) parent.appendChild(style);
   }
 
   // Les zones à masquer peuvent dépendre de la page (ex. Discord : serveurs seulement).
@@ -25,6 +32,7 @@
   }
 
   function check() {
+    attach();
     updateStyle();
     for (const b of active) {
       const to = b.redirect(new URL(location.href)) || (b.check && b.check());
