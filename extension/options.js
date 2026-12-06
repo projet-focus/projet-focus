@@ -313,3 +313,8 @@ $("saveAllow").onclick = () => {
 
 chrome.storage.local.get(null, (s) => { state = s; render(); });
 chrome.storage.onChanged.addListener(() => chrome.storage.local.get(null, (s) => { state = s; render(); }));
+
+// Les navigateurs n'activent pas les extensions en navigation privée sans accord : on prévient.
+try {
+  chrome.extension.isAllowedIncognitoAccess((ok) => { if (!ok) $("privateWarn").style.display = ""; });
+} catch (e) {}
