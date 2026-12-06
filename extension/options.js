@@ -278,7 +278,7 @@ function renderFilters() {
 }
 
 function serverDialog() {
-  $("dlgText").textContent = "Identifiant de ton profil NextDNS (6 caractères, ex. a7be44). Laisse vide pour Cloudflare for Families.";
+  $("dlgText").textContent = "Identifiant de ton profil NextDNS (6 caractères, ex. abc123). Laisse vide pour Cloudflare for Families.";
   const box = $("dlgButtons"); box.innerHTML = "";
   const input = document.createElement("input"); input.type = "text"; input.value = state.nextdns || "";
   input.style.cssText = "width:120px;margin-bottom:12px";

@@ -101,6 +101,20 @@ L'extension reprend les fonctions de l'appli Android pour les sites web : limite
 
 ⚠️ Tant que l'extension n'est pas signée par Mozilla, Firefox la retire à chaque fermeture (tes réglages sont conservés : il suffit de la recharger). Une version signée, installable pour de bon, est prévue.
 
+## Verrouiller les navigateurs sur Windows
+
+Les extensions ne protègent pas la navigation privée, et n'importe quel navigateur peut servir de porte de sortie. Ce petit programme règle Firefox, Edge et Chrome d'un coup :
+
+- **navigation privée désactivée** ;
+- **filtre DNS imposé et verrouillé** : Cloudflare for Families (sites adultes bloqués) ou ton profil NextDNS.
+
+1. Télécharge **[projet-focus-windows.zip](https://github.com/projet-focus/projet-focus/releases/download/derniere-version/projet-focus-windows.zip)** et décompresse-le.
+2. Double-clique sur **installer-regles.bat** et accepte la demande d'administrateur.
+3. Tape ton identifiant NextDNS (ou Entrée pour Cloudflare), puis O pour confirmer.
+4. Ferme et rouvre tes navigateurs. Vérification : `about:policies` dans Firefox.
+
+Pour revenir en arrière : **retirer-regles.bat** (60 secondes d'attente avant de pouvoir confirmer).
+
 ## Installer l'extension PC sur Chrome, Edge ou Brave
 
 > ⚠️ Version expérimentale. Elle reprend les fonctions avancées de l'appli pour les sites web : YouTube (sans Shorts, sans recommandations, vidéos longues seulement), LinkedIn, Instagram, TikTok, Facebook, plus une liste noire de sites.
