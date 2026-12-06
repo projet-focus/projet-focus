@@ -5,6 +5,7 @@
 
     <!-- Accès à Internet : nécessaire pour que le filtre web transmette les demandes DNS. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Relancer le filtre web au redémarrage du téléphone. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

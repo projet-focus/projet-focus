@@ -238,20 +238,27 @@ class MainActivity : Activity() {
                 }
             }
         })
-        val capture = ScreenInspector.read(this)
-        if (capture != null) {
-            content.addView(Button(this).apply {
-                text = "📋 Copier la dernière capture"
-                setOnClickListener {
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Capture", capture))
+        content.addView(Button(this).apply {
+            text = "📋 Copier la dernière capture"
+            setOnClickListener {
+                // Lue au moment du clic : toujours la plus récente.
+                val capture = ScreenInspector.read(this@MainActivity)
+                if (capture == null) {
                     android.widget.Toast.makeText(
-                        this@MainActivity, "Capture copiée (${capture.lines().size} lignes).",
-                        android.widget.Toast.LENGTH_SHORT,
+                        this@MainActivity, "Aucune capture pour l'instant.", android.widget.Toast.LENGTH_LONG,
                     ).show()
+                    return@setOnClickListener
                 }
-            })
-        }
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Capture", capture))
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "Capture copiée : " + capture.lines().getOrNull(1).orEmpty() +
+                        " (${capture.lines().size} lignes)",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        })
     }
 
     private fun filterRow(

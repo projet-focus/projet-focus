@@ -398,11 +398,18 @@ class FocusAccessibilityService : AccessibilityService() {
             if (root == null && all.isEmpty()) {
                 Toast.makeText(this, "Capture impossible : écran illisible.", Toast.LENGTH_LONG).show()
             } else {
-                ScreenInspector.saveAll(this, all, root)
-                Toast.makeText(
-                    this, "📸 Capture enregistrée (${all.size} fenêtres, ${root?.packageName})",
-                    Toast.LENGTH_LONG,
-                ).show()
+                val result = runCatching { ScreenInspector.saveAll(this, all, root) }
+                val message = if (result.isSuccess) {
+                    "📸 Capture enregistrée (${all.size} fenêtres, ${root?.packageName})"
+                } else {
+                    "Capture ratée : ${result.exceptionOrNull()?.javaClass?.simpleName}"
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                // Petite vibration : on sait que c'est fait sans regarder l'écran.
+                runCatching {
+                    (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator)
+                        .vibrate(android.os.VibrationEffect.createOneShot(120, 180))
+                }
             }
         }, delayMs)
     }

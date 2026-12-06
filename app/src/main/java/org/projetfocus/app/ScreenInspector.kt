@@ -31,7 +31,7 @@ object ScreenInspector {
             .append("\nFenêtre active : ").append(active?.packageName).append("\n")
         windows.forEachIndexed { i, w ->
             val r = Rect().also { w.getBoundsInScreen(it) }
-            val root = w.root
+            val root = runCatching { w.root }.getOrNull()
             out.append("\n===== Fenêtre ").append(i + 1)
                 .append(" · type=").append(w.type)
                 .append(" · couche=").append(w.layer)
@@ -59,8 +59,9 @@ object ScreenInspector {
         fun walk(node: AccessibilityNodeInfo?, depth: Int) {
             if (node == null || count >= MAX_NODES || depth > 40) return
             count++
-            out.append("  ".repeat(depth)).append(describe(node)).append('\n')
-            for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1)
+            out.append("  ".repeat(depth)).append(runCatching { describe(node) }.getOrDefault("?")).append('\n')
+            val children = runCatching { node.childCount }.getOrDefault(0)
+            for (i in 0 until children) walk(runCatching { node.getChild(i) }.getOrNull(), depth + 1)
         }
         walk(root, 0)
         if (count >= MAX_NODES) out.append("… (capture tronquée)\n")
