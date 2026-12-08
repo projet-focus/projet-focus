@@ -39,6 +39,7 @@ class FocusAccessibilityService : AccessibilityService() {
                 if (sessions.containsKey(pkg)) sessions[pkg] = now()
                 checkTimeLimit(pkg)
             }
+            DeviceOwner.apply(this@FocusAccessibilityService)   // un verrou a pu expirer
             handler.postDelayed(this, CHECK_INTERVAL_MS)
         }
     }

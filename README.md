@@ -90,6 +90,28 @@ Première version visée (MVP) :
 
 Pourquoi Play Protect bloque : l'appli ne vient pas du Play Store et demande l'accès au service d'accessibilité, une combinaison que Google bloque par précaution. Le code est entièrement public dans ce dépôt.
 
+## Protection renforcée (Android, recommandée avec les niveaux 4 et 5)
+
+Sans elle, la protection contre la désinstallation repose sur le service d'accessibilité : elle peut rater la page « Infos de l'appli », et le mode sans échec la coupe. Avec elle, Projet Focus devient **« propriétaire de l'appareil »** (comme sur un téléphone d'entreprise) et, **tant qu'un verrou est actif**, c'est Android lui-même qui :
+
+- refuse la désinstallation ;
+- grise « Forcer l'arrêt » et « Vider le stockage » ;
+- désactive le mode sans échec ;
+- rend le VPN du filtre web impossible à couper (si le filtre web est verrouillé).
+
+Sans verrou actif, rien n'est bloqué, et la protection se retire depuis l'appli. La réinitialisation d'usine reste toujours possible.
+
+**Installation (une seule fois, depuis un ordinateur) :**
+
+1. Sur le téléphone : Options pour les développeurs → **Débogage USB** activé, puis branche-le à l'ordinateur.
+2. Réglages → **Mots de passe et comptes** : retire **tous** les comptes (Google et autres). Android l'exige pour cette opération ; tes données restent en ligne et tu remettras les comptes juste après.
+3. Sur l'ordinateur, dans le dossier de scrcpy ou des « platform-tools » Android (qui contient `adb`), ouvre un terminal et tape :
+   ```
+   adb shell dpm set-device-owner org.projetfocus.app/.FocusDeviceAdmin
+   ```
+   La réponse doit commencer par **Success**. (Dans l'appli, section « Protection renforcée », un bouton copie cette commande.)
+4. Remets tes comptes.
+
 ## Installer l'extension PC sur Firefox
 
 L'extension reprend les fonctions de l'appli Android pour les sites web : limites de temps et niveaux 1 à 5 par site (friction de 10 s, verrous), filtre des sites de jeux, filtre web anti-adulte ou profil NextDNS (Firefox seulement), listes noire et blanche, et fonctions avancées (YouTube, LinkedIn, Instagram, TikTok, Facebook, Discord, Telegram, WhatsApp, Snapchat).

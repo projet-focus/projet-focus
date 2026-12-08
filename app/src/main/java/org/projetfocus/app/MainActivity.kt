@@ -38,6 +38,7 @@ class MainActivity : Activity() {
         if (Filters.webFilter(this) && VpnService.prepare(this) == null) {
             FilterVpnService.start(this)
         }
+        DeviceOwner.apply(this)   // verrous ajoutés ou expirés : protections Android à jour
         render()   // on rafraîchit à chaque retour sur l'écran
     }
 
@@ -195,7 +196,55 @@ class MainActivity : Activity() {
             ))
         }
 
+        protectionSection()
         toolsSection()
+    }
+
+    /** Mode « propriétaire de l'appareil » : la protection solide contre la désinstallation. */
+    private fun protectionSection() {
+        content.addView(section("Protection renforcée"))
+        if (DeviceOwner.isOwner(this)) {
+            val locked = Locks.protectionActive(this)
+            content.addView(text(
+                if (locked) "✅ Active. Tant qu'un verrou dure, Android refuse la désinstallation, " +
+                    "grise « Forcer l'arrêt » et « Vider le stockage », et désactive le mode sans échec."
+                else "✅ Installée. Elle s'enclenche dès que tu verrouilles une règle ou un filtre.",
+                14f,
+            ))
+            content.addView(Button(this).apply {
+                text = "Retirer la protection renforcée"
+                setOnClickListener {
+                    if (Locks.protectionActive(this@MainActivity)) {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Verrou actif")
+                            .setMessage("Impossible tant qu'une règle ou un filtre est verrouillé.")
+                            .setPositiveButton("OK", null).show()
+                        return@setOnClickListener
+                    }
+                    Friction.confirm(this@MainActivity, "Retirer la protection renforcée ?",
+                        "Projet Focus redeviendra désinstallable.", 30, "Retirer") {
+                        DeviceOwner.release(this@MainActivity)
+                        render()
+                    }
+                }
+            })
+        } else {
+            content.addView(text(
+                "Sans elle, la protection contre la désinstallation repose sur le service " +
+                    "d'accessibilité et peut être contournée (arrêt forcé, mode sans échec). " +
+                    "Elle s'installe une fois depuis un ordinateur : voir « Protection renforcée » " +
+                    "dans le guide du projet sur GitHub.",
+                13f, alpha = 0.7f,
+            ))
+            content.addView(Button(this).apply {
+                text = "📋 Copier la commande à taper sur l'ordinateur"
+                setOnClickListener {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("adb", DeviceOwner.ADB_COMMAND))
+                    android.widget.Toast.makeText(this@MainActivity, "Commande copiée", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            })
+        }
     }
 
     private fun toolsSection() {

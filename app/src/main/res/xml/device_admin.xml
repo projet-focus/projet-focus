@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Projet Focus en « propriétaire de l'appareil » : aucune politique d'administrateur classique
+     n'est demandée ; tout passe par les fonctions réservées au propriétaire. -->
+<device-admin>
+    <uses-policies />
+</device-admin>
