@@ -110,9 +110,17 @@ class FocusAccessibilityService : AccessibilityService() {
             return
         }
 
+        // Navigateur intégré à une autre appli (onglet de connexion, lien ouvert « dans l'appli ») :
+        // c'est l'appli d'origine qui s'en sert, pas une navigation libre. On le laisse passer,
+        // même si le navigateur lui-même est bloqué (ex. Chrome au niveau 5).
+        if (pkg != currentPackage) inAppBrowser = false
+        if (isInAppBrowser(className)) inAppBrowser = true
+        else if (className.endsWith("Activity")) inAppBrowser = false
+
         currentPackage = pkg
         if (pkg == packageName) return   // nos propres écrans
         lastAppPackage = pkg
+        if (inAppBrowser) return
 
         if (Filters.blockGameApps(this) && Filters.isGame(this, pkg)) {
             showBlock(pkg, "Les jeux sont bloqués",
@@ -136,9 +144,18 @@ class FocusAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Onglet de navigateur ouvert par une autre appli (Custom Tab) : Chrome, Edge, Brave, Firefox… */
+    private var inAppBrowser = false
+
+    private fun isInAppBrowser(className: String): Boolean {
+        val c = className.lowercase()
+        return "customtab" in c || "externalappbrowser" in c || "authtab" in c
+    }
+
     /** Bloque l'appli si son temps du jour est écoulé. Renvoie true si elle a été bloquée. */
     private fun checkTimeLimit(pkg: String): Boolean {
         if (pkg == packageName) return false
+        if (inAppBrowser && pkg == currentPackage) return false
         val rule = RuleStore.find(this, pkg) ?: return false
         if (rule.effectiveLevel() < Levels.BLOCK) return false   // niveau 1 : on ne bloque rien
         val limitMs = rule.minutesPerDay * 60_000L
