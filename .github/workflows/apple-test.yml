@@ -1,0 +1,45 @@
+# Test du script Safari sur les Mac de GitHub : Safari Mac et Safari iPhone (simulateur d'Apple).
+name: Test Apple
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["apple/**", "extension/**", ".github/workflows/apple-test.yml"]
+
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fabriquer le script Safari
+        run: node apple/build-userscript.js > projet-focus.user.js
+      - name: Faux sites de test
+        run: |
+          for h in www.instagram.pftest www.youtube.pftest www.linkedin.pftest discord.pftest; do
+            echo "127.0.0.1 $h" | sudo tee -a /etc/hosts
+          done
+          sudo python3 apple/test/server.py &
+          sleep 2
+          curl -s http://www.instagram.pftest/ | head -c 80
+      - name: Préparer Safari
+        run: |
+          pip3 install --break-system-packages selenium || pip3 install selenium
+          sudo safaridriver --enable
+          defaults write com.apple.Safari AllowRemoteAutomation 1 || true
+      - name: Safari Mac
+        continue-on-error: true
+        run: python3 apple/test/test_safari.py mac
+      - name: Safari iPhone (simulateur)
+        continue-on-error: true
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          python3 apple/test/test_safari.py iphone
+      - name: Captures d'écran
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-safari
+          path: captures/
