@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -210,6 +211,22 @@ class FocusAccessibilityService : AccessibilityService() {
         val appName = getString(R.string.app_name)
         fun has(text: String) = root.findAccessibilityNodeInfosByText(text).isNotEmpty()
 
+        // Règle radicale : dans les Réglages, dès que « Forcer » / « Force » s'affiche
+        // (bouton « Forcer l'arrêt » de n'importe quelle appli, ou sa confirmation),
+        // on quitte l'écran et on éteint l'écran. Plus besoin de reconnaître la bonne page.
+        if (pkg !in installerPackages && (has("Forcer") || has("Force"))) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }, 150)
+            }
+            if (now - lastForceToast > 5_000) {
+                lastForceToast = now
+                Toast.makeText(this, "Verrou actif : « Forcer l'arrêt » est bloqué par Projet Focus",
+                    Toast.LENGTH_LONG).show()
+            }
+            return true
+        }
+
         val showsOurApp = has(appName)
         val dangerous = when {
             // Écran d'installation : une MISE À JOUR officielle est autorisée (elle garde les
@@ -233,6 +250,7 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private var lastGuardCheck = 0L
+    private var lastForceToast = 0L
     private var guardRecheckPending = false
     private var ourAppInfoSeenAt = 0L
 
