@@ -84,7 +84,7 @@ class FocusAccessibilityService : AccessibilityService() {
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {
             showBlock(pkg, "Réglages bloqués jusqu'à demain",
-                "Projet Focus a été arrêté de force alors qu'un verrou était actif.\n" +
+                "Une page « Forcer l'arrêt » a été ouverte alors qu'un verrou était actif.\n" +
                     "Les Réglages restent fermés jusqu'à minuit. Le volet rapide (Wi-Fi, " +
                     "Bluetooth, mode avion) et les appels d'urgence restent disponibles.")
             return
@@ -229,13 +229,14 @@ class FocusAccessibilityService : AccessibilityService() {
         // (bouton « Forcer l'arrêt » de n'importe quelle appli, ou sa confirmation),
         // on quitte l'écran et on éteint l'écran. Plus besoin de reconnaître la bonne page.
         if (pkg !in installerPackages && (has("Forcer") || has("Force"))) {
+            ForcePenalty.blockToday(this)
             performGlobalAction(GLOBAL_ACTION_HOME)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }, 150)
             }
             if (now - lastForceToast > 5_000) {
                 lastForceToast = now
-                Toast.makeText(this, "Verrou actif : « Forcer l'arrêt » est bloqué par Projet Focus",
+                Toast.makeText(this, "« Forcer » à l'écran : Réglages bloqués jusqu'à minuit",
                     Toast.LENGTH_LONG).show()
             }
             return true
@@ -276,12 +277,14 @@ class FocusAccessibilityService : AccessibilityService() {
         if (root.findAccessibilityNodeInfosByText("Force").isEmpty()) return false
         showShield()
         ForcePenalty.forceSeen(this)
+        // Afficher une page « Forcer l'arrêt » suffit : Réglages fermés jusqu'à minuit.
+        ForcePenalty.blockToday(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
         performGlobalAction(GLOBAL_ACTION_HOME)
         val now = now()
         if (now - lastForceToast > 5_000) {
             lastForceToast = now
-            Toast.makeText(this, "Verrou actif : « Forcer l'arrêt » est bloqué par Projet Focus",
+            Toast.makeText(this, "« Forcer » à l'écran : Réglages bloqués jusqu'à minuit",
                 Toast.LENGTH_LONG).show()
         }
         return true

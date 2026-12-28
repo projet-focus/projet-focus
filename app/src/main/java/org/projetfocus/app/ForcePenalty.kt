@@ -40,6 +40,11 @@ object ForcePenalty {
         }
     }
 
+    /** Bloque les Réglages jusqu'à minuit, tout de suite. */
+    fun blockToday(c: Context) {
+        prefs(c).edit().putLong(UNTIL, endOfToday()).commit()
+    }
+
     fun settingsBlocked(c: Context): Boolean =
         prefs(c).getLong(UNTIL, 0) > System.currentTimeMillis()
 
