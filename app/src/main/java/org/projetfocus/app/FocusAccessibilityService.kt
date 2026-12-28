@@ -65,6 +65,8 @@ class FocusAccessibilityService : AccessibilityService() {
                 AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
             flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
                 android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            // Événements transmis sans attendre (avant : regroupés par paquets de 100 ms).
+            notificationTimeout = 0
         }
         handler.postDelayed(periodicCheck, CHECK_INTERVAL_MS)
         handler.postDelayed(sectionPoll, 1_000)
@@ -77,6 +79,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
         // Protection des verrous : on surveille les Réglages et l'écran de désinstallation.
         if (pkg in protectedSystemPackages && Locks.protectionActive(this)) {
+            if (forceShield(pkg)) return
             if (guardSystemScreen(pkg)) return
         }
 
@@ -247,6 +250,56 @@ class FocusAccessibilityService : AccessibilityService() {
             "Tu as verrouillé au moins une règle ou un filtre.\nLes réglages qui permettraient de " +
                 "désinstaller ou de désactiver Projet Focus sont bloqués jusqu'à la fin du verrou.")
         return true
+    }
+
+    /**
+     * Voie express contre « Forcer l'arrêt » : vérifiée à CHAQUE événement des Réglages, sans
+     * limite de fréquence. Dès que le mot s'affiche :
+     *  1. un écran opaque recouvre tout et avale les touchers (instantané : plus le temps d'appuyer) ;
+     *  2. l'écran s'éteint, puis retour à l'accueil.
+     */
+    private fun forceShield(pkg: String): Boolean {
+        if (pkg in installerPackages) return false
+        val root = rootInActiveWindow ?: return false
+        // « Force » couvre aussi « Forcer » (la recherche Android trouve le mot dans le texte).
+        if (root.findAccessibilityNodeInfosByText("Force").isEmpty()) return false
+        showShield()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        val now = now()
+        if (now - lastForceToast > 5_000) {
+            lastForceToast = now
+            Toast.makeText(this, "Verrou actif : « Forcer l'arrêt » est bloqué par Projet Focus",
+                Toast.LENGTH_LONG).show()
+        }
+        return true
+    }
+
+    private var shield: android.view.View? = null
+
+    /** Écran opaque plein écran qui bloque tous les touchers pendant 2 secondes. */
+    private fun showShield() {
+        if (shield != null) return
+        val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
+        val view = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(20, 24, 31))
+            setOnTouchListener { _, _ -> true }
+        }
+        val params = android.view.WindowManager.LayoutParams(
+            android.view.WindowManager.LayoutParams.MATCH_PARENT,
+            android.view.WindowManager.LayoutParams.MATCH_PARENT,
+            android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            android.graphics.PixelFormat.OPAQUE,
+        )
+        if (runCatching { wm.addView(view, params) }.isFailure) return
+        shield = view
+        handler.postDelayed({
+            runCatching { wm.removeView(view) }
+            shield = null
+        }, 2_000)
     }
 
     private var lastGuardCheck = 0L
