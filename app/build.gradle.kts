@@ -11,8 +11,8 @@ android {
         applicationId = "org.projetfocus.app"
         minSdk = 26          // Android 8.0 et plus
         targetSdk = 35
-        versionCode = 40
-        versionName = "0.16.6"
+        versionCode = 41
+        versionName = "0.16.7"
     }
 
     // Clé de signature fixe pour les versions de test.

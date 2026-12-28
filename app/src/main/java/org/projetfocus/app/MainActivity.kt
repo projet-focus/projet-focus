@@ -83,6 +83,11 @@ class MainActivity : Activity() {
         }
 
         // --- Limites ---
+        if (ForcePenalty.settingsBlocked(this)) {
+            content.addView(text("🔒 Réglages bloqués jusqu'à minuit (page « Forcer l'arrêt » ouverte pendant un verrou).",
+                14f, bold = true))
+        }
+
         content.addView(section("Mes limites de temps"))
         val rules = RuleStore.all(this)
         if (rules.isEmpty()) {

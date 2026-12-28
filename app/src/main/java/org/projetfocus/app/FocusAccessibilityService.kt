@@ -81,7 +81,7 @@ class FocusAccessibilityService : AccessibilityService() {
         // Protection des verrous : on surveille les Réglages et l'écran de désinstallation.
         // Punition après un arrêt forcé : Réglages bloqués jusqu'à minuit.
         // (Vérifié à chaque événement des Réglages, pas seulement à l'ouverture d'une page.)
-        if (pkg == "com.android.settings" && ForcePenalty.settingsBlocked(this)) {
+        if (pkg in settingsPackages() && ForcePenalty.settingsBlocked(this)) {
             showShield()
             if (now() - lastSettingsBlock < 1_000) return
             lastSettingsBlock = now()
@@ -259,6 +259,9 @@ class FocusAccessibilityService : AccessibilityService() {
         if (showsOurApp && dangerousWords.any { has(it) }) ourAppInfoSeenAt = now
         if (!dangerous) return false
 
+        // Toute tentative d'atteindre ces pages (désinstaller, forcer l'arrêt, vider le stockage)
+        // ferme aussi les Réglages jusqu'à minuit.
+        if (pkg !in installerPackages) ForcePenalty.blockToday(this)
         performGlobalAction(GLOBAL_ACTION_BACK)
         showBlock(pkg, "Verrou actif",
             "Tu as verrouillé au moins une règle ou un filtre.\nLes réglages qui permettraient de " +
@@ -540,7 +543,7 @@ class FocusAccessibilityService : AccessibilityService() {
         "com.android.packageinstaller",
     )
 
-    private val protectedSystemPackages = setOf("com.android.settings") + installerPackages
+    private val protectedSystemPackages by lazy { settingsPackages() + installerPackages }
 
     /** Mots des boutons dangereux sur la page d'infos d'une appli (français et anglais). */
     private val dangerousWords = listOf(
@@ -562,6 +565,22 @@ class FocusAccessibilityService : AccessibilityService() {
      * alternatif…). On ne demande pas « le » launcher par défaut : quand il y en a
      * plusieurs, Android peut répondre par un écran de choix au lieu du bon.
      */
+    /** Appli(s) des Réglages sur ce téléphone (certains fabricants ont la leur). */
+    private fun settingsPackages(): Set<String> {
+        cachedSettings?.let { return it }
+        val found = setOf("com.android.settings") + listOfNotNull(
+            packageManager.resolveActivity(Intent(android.provider.Settings.ACTION_SETTINGS), 0)
+                ?.activityInfo?.packageName,
+            packageManager.resolveActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")), 0,
+            )?.activityInfo?.packageName,
+        ).filter { it != "android" }
+        cachedSettings = found
+        return found
+    }
+    private var cachedSettings: Set<String>? = null
+
     private fun launcherPackages(): Set<String> {
         cachedLaunchers?.let { return it }
         val found = packageManager.queryIntentActivities(
