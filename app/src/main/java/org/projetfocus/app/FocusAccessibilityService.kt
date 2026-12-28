@@ -80,9 +80,11 @@ class FocusAccessibilityService : AccessibilityService() {
 
         // Protection des verrous : on surveille les Réglages et l'écran de désinstallation.
         // Punition après un arrêt forcé : Réglages bloqués jusqu'à minuit.
-        if (pkg == "com.android.settings" && ForcePenalty.settingsBlocked(this) &&
-            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-        ) {
+        // (Vérifié à chaque événement des Réglages, pas seulement à l'ouverture d'une page.)
+        if (pkg == "com.android.settings" && ForcePenalty.settingsBlocked(this)) {
+            showShield()
+            if (now() - lastSettingsBlock < 1_000) return
+            lastSettingsBlock = now()
             showBlock(pkg, "Réglages bloqués jusqu'à demain",
                 "Une page « Forcer l'arrêt » a été ouverte alors qu'un verrou était actif.\n" +
                     "Les Réglages restent fermés jusqu'à minuit. Le volet rapide (Wi-Fi, " +
@@ -291,6 +293,7 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private var shield: android.view.View? = null
+    private var lastSettingsBlock = 0L
 
     /** Écran opaque plein écran qui bloque tous les touchers pendant 2 secondes. */
     private fun showShield() {
