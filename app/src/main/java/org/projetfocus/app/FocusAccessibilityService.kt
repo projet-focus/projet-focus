@@ -57,6 +57,7 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        ForcePenalty.checkOnStart(this)
         overlays = OverlayManager(this) { points, duration -> replaySwipe(points, duration) }
         // On (re)déclare nos besoins au démarrage du service : ainsi une mise à jour qui ajoute
         // un besoin n'exige plus de redémarrer le téléphone.
@@ -78,6 +79,16 @@ class FocusAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
 
         // Protection des verrous : on surveille les Réglages et l'écran de désinstallation.
+        // Punition après un arrêt forcé : Réglages bloqués jusqu'à minuit.
+        if (pkg == "com.android.settings" && ForcePenalty.settingsBlocked(this) &&
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
+            showBlock(pkg, "Réglages bloqués jusqu'à demain",
+                "Projet Focus a été arrêté de force alors qu'un verrou était actif.\n" +
+                    "Les Réglages restent fermés jusqu'à minuit. Le volet rapide (Wi-Fi, " +
+                    "Bluetooth, mode avion) et les appels d'urgence restent disponibles.")
+            return
+        }
         if (pkg in protectedSystemPackages && Locks.protectionActive(this)) {
             if (forceShield(pkg)) return
             if (guardSystemScreen(pkg)) return
@@ -264,6 +275,7 @@ class FocusAccessibilityService : AccessibilityService() {
         // « Force » couvre aussi « Forcer » (la recherche Android trouve le mot dans le texte).
         if (root.findAccessibilityNodeInfosByText("Force").isEmpty()) return false
         showShield()
+        ForcePenalty.forceSeen(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
         performGlobalAction(GLOBAL_ACTION_HOME)
         val now = now()
@@ -481,6 +493,7 @@ class FocusAccessibilityService : AccessibilityService() {
      */
     private val sectionPoll = object : Runnable {
         override fun run() {
+            ForcePenalty.alive(this@FocusAccessibilityService)
             val pkg = rootInActiveWindow?.packageName?.toString()
             if (pkg != null) {
                 val list = AdvancedBlocks.enabledFor(this@FocusAccessibilityService, pkg)
