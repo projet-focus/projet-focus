@@ -92,6 +92,10 @@ class FocusAccessibilityService : AccessibilityService() {
             return
         }
         if (pkg in protectedSystemPackages && Locks.protectionActive(this)) {
+            if (pkg in settingsPackages() && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                preShield(event)
+                return
+            }
             if (forceShield(pkg)) return
             if (guardSystemScreen(pkg)) return
         }
@@ -280,6 +284,12 @@ class FocusAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         // « Force » couvre aussi « Forcer » (la recherche Android trouve le mot dans le texte).
         if (root.findAccessibilityNodeInfosByText("Force").isEmpty()) return false
+        punishForce()
+        return true
+    }
+
+    /** « Forcer l'arrêt » à l'écran : écran opaque, écran éteint, Réglages fermés jusqu'à minuit. */
+    private fun punishForce() {
         showShield()
         ForcePenalty.forceSeen(this)
         // Afficher une page « Forcer l'arrêt » suffit : Réglages fermés jusqu'à minuit.
@@ -292,14 +302,52 @@ class FocusAccessibilityService : AccessibilityService() {
             Toast.makeText(this, "« Forcer » à l'écran : Réglages bloqués jusqu'à minuit",
                 Toast.LENGTH_LONG).show()
         }
-        return true
+    }
+
+    /** Un écran des Réglages contient-il « Force » / « Forcer », dans n'importe quelle fenêtre ? */
+    private fun forceVisible(): Boolean {
+        val roots = runCatching { windows.mapNotNull { it.root } }.getOrDefault(emptyList()) +
+            listOfNotNull(rootInActiveWindow)
+        return roots.any { root ->
+            root.packageName?.toString() in settingsPackages() &&
+                root.findAccessibilityNodeInfosByText("Force").isNotEmpty()
+        }
+    }
+
+    /**
+     * Pendant un verrou, CHAQUE nouvelle page des Réglages est d'abord recouverte d'un écran opaque
+     * (instantané, avant même son affichage complet), puis vérifiée pendant 0,6 s :
+     * « Forcer » présent → punition ; sinon l'écran opaque disparaît.
+     * Le titre « Infos sur l'appli » suffit à déclencher la punition sans attendre.
+     */
+    private fun preShield(event: AccessibilityEvent) {
+        val title = (event.text.joinToString(" ") + " " + (event.className ?: "")).lowercase()
+        val appInfo = listOf("app info", "infos sur l'appli", "informations sur l'appli",
+            "infos de l'appli", "application info", "installedappdetails", "appinfodashboard",
+            "appinfo")
+        if (appInfo.any { it in title }) { punishForce(); return }
+        showShield(durationMs = 1_500)
+        val started = now()
+        val check = object : Runnable {
+            override fun run() {
+                if (forceVisible()) { punishForce(); return }
+                if (now() - started < 600) handler.postDelayed(this, 60) else hideShield()
+            }
+        }
+        handler.post(check)
     }
 
     private var shield: android.view.View? = null
     private var lastSettingsBlock = 0L
 
     /** Écran opaque plein écran qui bloque tous les touchers pendant 2 secondes. */
-    private fun showShield() {
+    private fun hideShield() {
+        val view = shield ?: return
+        runCatching { (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).removeView(view) }
+        shield = null
+    }
+
+    private fun showShield(durationMs: Long = 2_000) {
         if (shield != null) return
         val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
         val view = android.widget.FrameLayout(this).apply {
@@ -318,9 +366,8 @@ class FocusAccessibilityService : AccessibilityService() {
         if (runCatching { wm.addView(view, params) }.isFailure) return
         shield = view
         handler.postDelayed({
-            runCatching { wm.removeView(view) }
-            shield = null
-        }, 2_000)
+            if (shield === view) hideShield()
+        }, durationMs)
     }
 
     private var lastGuardCheck = 0L
