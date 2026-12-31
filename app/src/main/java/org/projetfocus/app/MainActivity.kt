@@ -132,7 +132,8 @@ class MainActivity : Activity() {
         content.addView(filterRow(
             on = Filters.blockGameApps(this),
             title = "Bloquer les applis de jeux",
-            why = "Toutes les applis classées « Jeux » sont bloquées dès leur ouverture.",
+            why = "Toutes les applis classées « Jeux » sont bloquées dès leur ouverture. " +
+                "Une fois activé, impossible de le désactiver.",
             lockKey = Locks.GAME_APPS,
             enable = {
                 Filters.setBlockGameApps(this, true)
@@ -142,6 +143,7 @@ class MainActivity : Activity() {
                 Filters.setBlockGameApps(this, false)
                 render()
             },
+            permanentOnEnable = true,
         ))
 
         content.addView(filterRow(
@@ -149,7 +151,8 @@ class MainActivity : Activity() {
             title = "Filtre web anti-porno et anti-jeux",
             why = "Bloque les sites adultes et les sites de jeux dans toutes les applis, " +
                 "grâce à un VPN local : rien ne quitte ton téléphone, à part les demandes " +
-                "d'adresse envoyées au service de filtrage Cloudflare for Families.",
+                "d'adresse envoyées au service de filtrage Cloudflare for Families. " +
+                "Une fois activé, impossible de le désactiver.",
             lockKey = Locks.WEB_FILTER,
             enable = { enableWebFilter() },
             disable = {
@@ -157,6 +160,7 @@ class MainActivity : Activity() {
                 FilterVpnService.stop(this)
                 render()
             },
+            permanentOnEnable = true,
         ))
 
         val denyCount = Filters.denyList(this).size
@@ -322,8 +326,13 @@ class MainActivity : Activity() {
         lockKey: String,
         enable: () -> Unit,
         disable: () -> Unit,
+        permanentOnEnable: Boolean = false,
     ): View =
         LinearLayout(this).apply {
+            // Filtre « sans retour » déjà actif (versions précédentes) : on le verrouille pour toujours.
+            if (permanentOnEnable && on && !Locks.isPermanent(this@MainActivity, lockKey)) {
+                Locks.lock(this@MainActivity, lockKey, Locks.PERMANENT)
+            }
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, dp(8))
             val locked = Locks.isLocked(this@MainActivity, lockKey)
@@ -335,7 +344,20 @@ class MainActivity : Activity() {
             if (!on) {
                 buttons.addView(Button(this@MainActivity).apply {
                     text = "Activer"
-                    setOnClickListener { enable() }   // activer : immédiat
+                    setOnClickListener {
+                        if (!permanentOnEnable) { enable(); return@setOnClickListener }   // activer : immédiat
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("⚠️ ATTENTION")
+                            .setMessage("« $title » sera activé DÉFINITIVEMENT.\n\n" +
+                                "Une fois activé, ce filtre ne pourra plus jamais être désactivé " +
+                                "depuis l'appli. Il n'y a pas de retour en arrière.")
+                            .setNegativeButton("Annuler", null)
+                            .setPositiveButton("Activer pour toujours") { _, _ ->
+                                Locks.lock(this@MainActivity, lockKey, Locks.PERMANENT)
+                                enable()
+                            }
+                            .show()
+                    }
                 })
             } else {
                 if (!locked) buttons.addView(Button(this@MainActivity).apply {
